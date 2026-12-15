@@ -1,0 +1,43 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(./.env)",
+      "Read(./**/.env)",
+      "Edit(./docs/SYLABUS.md)",
+      "Edit(./docs/SYLABUS_CHECKLIST.md)",
+      "Edit(./docs/FitTrack-projekat-sazetak.md)",
+      "Bash(git push --force:*)",
+      "Bash(gh release create:*)",
+      "Bash(cat *.env)",
+      "Bash(cat *.env *)",
+      "Bash(type *.env)",
+      "Bash(type *.env *)",
+      "Bash(Get-Content *.env)",
+      "Bash(Get-Content *.env *)",
+      "Bash(less *.env)",
+      "Bash(less *.env *)",
+      "Bash(more *.env)",
+      "Bash(more *.env *)",
+      "Bash(head *.env)",
+      "Bash(head *.env *)",
+      "Bash(tail *.env)",
+      "Bash(tail *.env *)",
+      "Bash(grep *.env)",
+      "Bash(grep *.env *)",
+      "Bash(rg *.env)",
+      "Bash(rg *.env *)",
+      "Bash(sed *.env)",
+      "Bash(sed *.env *)",
+      "Bash(awk *.env)",
+      "Bash(awk *.env *)",
+      "PowerShell(Get-Content *.env)",
+      "PowerShell(Get-Content *.env *)",
+      "PowerShell(type *.env)",
+      "PowerShell(type *.env *)",
+      "PowerShell(cat *.env)",
+      "PowerShell(cat *.env *)",
+      "Edit(./.env)",
+      "Edit(./.claude/settings.json)"
+    ]
+  }
+}

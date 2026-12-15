@@ -1,0 +1,61 @@
+# FitTrack: Progress
+
+Claude updates this file at the end of every step, in the same commit as the step.
+Status: `todo`, `in progress`, `done`, `cut`. A step is `done` only after build, tests, verification and the `/review-step` checklist report all pass.
+
+| Step | Goal | Checklist | Status | Commit | Notes |
+|---|---|---|---|---|---|
+| 0.1 | Repository and machine setup | B, M | in progress | | Planning files created; manual setup pending |
+| 1.1 | Solution skeleton and Docker Compose | A, B, D | todo | | |
+| 1.2 | Full data model and initial migration | C, D | todo | | |
+| 1.3 | API cross-cutting base | D | todo | | |
+| 1.4 | Authentication and authorization | E, F, D | todo | | |
+| 1.5 | Base seed | C, E | todo | | |
+| 1.6 | Worker, RabbitMQ and password reset | A, E, B | todo | | |
+| 1.7 | Flutter shared package and desktop shell | B, F, H, G | todo | | |
+| 1.8 | Mobile shell and account screens | H, F, B | todo | | |
+| 2.1 | Reference data CRUD | C, D, F, G | todo | | |
+| 2.2 | Exercises with images | C, D, E, F, G | todo | | |
+| 2.3 | Trainer verification and user management | I, F, G, E | todo | | |
+| 3.1 | Plans API | D, E, C, F | todo | | |
+| 3.2 | Mobile trainer plan builder | F, H | todo | | |
+| 3.3 | Mobile plan catalog and details | H, F | todo | | |
+| 3.4 | Payments with Stripe behind IPaymentService | J, I, E | todo | | |
+| 3.5 | ClientPlan state machine, cancel and refund | I, J, F, G | todo | | |
+| 4.1 | Notifications with SignalR | K, C, E | todo | | |
+| 4.2 | Chat | E, K, D | todo | | |
+| 4.3 | News | K, G, F | todo | | |
+| 5.1 | Workouts API | D, E, F, I | todo | | |
+| 5.2 | Mobile active workout | F, H | todo | | |
+| 5.3 | Workout history (master-details) | H, D | todo | | |
+| 6.1 | Profile and health log | H, F, E, C | todo | | |
+| 6.2 | Calorie recommender | L | todo | | |
+| 6.3 | Progress charts | D, H | todo | | |
+| 7.1 | Trainer client dashboard and plan editing | E, D, H | todo | | |
+| 7.2 | Reviews | I | todo | | |
+| 8.1 | Admin dashboard | D, G | todo | | |
+| 8.2 | Two PDF reports | G | todo | | |
+| **MVS** | **All sylabus requirements covered** | A-M | | | |
+| --- | **CUT LINE (strict 28 days)** | | | | |
+| 9.1 | Forgotten-workout adjustment and end time audit | D, F | todo | | |
+| 9.2 | Unilateral sets | C, F | todo | | |
+| 9.3 | Previous performance | D | todo | | |
+| 9.4 | Personal record detection | K, D | todo | | |
+| 9.5 | Warm-up set marker | D, F | todo | | |
+| P.1 | PayPal (optional, only if needed) | J | todo | | Depends on professor's answer |
+| 10.1 | Full checklist pass | A-M | todo | | |
+| 10.2 | Documentation and seed review | C, M | todo | | |
+| 10.3 | Clean-machine test (AVD and Windows) | M | todo | | |
+| 10.4 | Release (build ZIP, .env ZIP, immutable draft release, prijava) | M | todo | | |
+
+## Open questions
+
+| Plan item | Question | Answer | Date |
+|---|---|---|---|
+| 1 | Is Stripe alone enough, or is PayPal required? | | |
+| 2 | Is ML.NET required for the recommender? | | |
+| 3 | Exact submission deadline | | |
+| 4 | Refund rule for cancelling a Confirmed plan | | |
+| 5 | Roles read-only, statuses as enums: acceptable? | | |
+| 8 | Trainer verification: bio only, no certificate upload? | | |
+| 1, 2, 3, 5 | Ask the professor in one email: PayPal required? ML.NET required? Roles and statuses as seeded table/enums without admin CRUD forms OK? Exact submission date? | | |

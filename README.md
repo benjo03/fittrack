@@ -1,0 +1,138 @@
+# FitTrack
+
+Seminarski rad iz predmeta Razvoj softvera II, FIT. Autor: Benjamin Muratović, IB220324.
+
+FitTrack spaja logiranje treninga, praćenje težine i kalorija s objašnjivom preporukom kalorija i vezu klijenta s personalnim trenerom. Trener kreira i prodaje planove treninga, klijent ih kupuje, logira treninge i prati napredak.
+
+- **Desktop (Windows, Flutter):** administracija (vježbe, referentni podaci, verifikacija trenera, korisnici, planovi, obavijesti, izvještaji).
+- **Mobilna (Android, Flutter):** trener i klijent.
+- **Backend:** ASP.NET Core Web API, SQL Server (baza `220324`), RabbitMQ, zaseban Worker servis za slanje e-mailova, Docker Compose.
+
+## Struktura repozitorija
+
+| Putanja | Sadržaj |
+|---|---|
+| `src/FitTrack.Api` | REST API, SignalR, EF Core |
+| `src/FitTrack.Worker` | Worker servis (RabbitMQ consumer, slanje e-mailova) |
+| `src/FitTrack.Contracts` | Zajedničke poruke za RabbitMQ |
+| `tests/FitTrack.Api.Tests` | Testovi poslovne logike |
+| `apps/fittrack_desktop` | Flutter desktop aplikacija (admin) |
+| `apps/fittrack_mobile` | Flutter mobilna aplikacija (trener, klijent) |
+| `apps/fittrack_shared` | Zajednički Flutter kod (API klijent, modeli, autentifikacija) |
+| `docs/` | Plan, napredak i pravila predmeta |
+| `recommender-dokumentacija.md` | Opis sistema preporuke (TODO) |
+
+## Preduslovi
+
+- Docker Desktop
+- Flutter SDK (stabilna verzija) s podrškom za Windows desktop i Android
+- Android emulator (AVD)
+
+## Pokretanje backenda
+
+Fajl `.env-tajne.zip` nalazi se u korijenskom folderu repozitorija, a šifra za njega navedena je na DL sistemu.
+
+1. Raspakovati `.env-tajne.zip` u korijenski folder repozitorija (šifra je navedena na DL-u). Rezultat je fajl `.env` pored `docker-compose.yml`. Arhiva je šifrirana AES-256 algoritmom i mora se otvoriti programom 7-Zip (Windows Explorer je ne može otvoriti): `7z x .env-tajne.zip`.
+2. Pokrenuti sve servise (API, Worker, RabbitMQ, SQL Server):
+
+```bash
+docker compose up -d --build
+```
+
+3. Provjeriti status i logove:
+
+```bash
+docker compose ps
+docker compose logs -f api worker
+```
+
+4. Zaustavljanje:
+
+```bash
+docker compose down
+```
+
+Brisanje baze i ponovno kreiranje sa seed podacima:
+
+```bash
+docker compose down -v
+docker compose up -d --build
+```
+
+API je dostupan na `http://localhost:5000`. Baza se kreira i puni test podacima automatski pri prvom pokretanju.
+
+TODO: dodati adresu RabbitMQ management konzole i vrijeme potrebno za prvo pokretanje kada docker-compose.yml bude gotov.
+
+## Pokretanje Flutter aplikacija
+
+Adresa API-ja se zadaje parametrom `--dart-define=API_BASE_URL`.
+
+### Desktop (Windows)
+
+```bash
+cd apps/fittrack_desktop
+flutter pub get
+flutter run -d windows --dart-define=API_BASE_URL=http://localhost:5000
+```
+
+Release build:
+
+```bash
+flutter clean
+flutter build windows --release --dart-define=API_BASE_URL=http://localhost:5000
+```
+
+Rezultat: `apps/fittrack_desktop/build/windows/x64/runner/Release/`
+
+### Mobilna (Android emulator)
+
+```bash
+cd apps/fittrack_mobile
+flutter pub get
+flutter run --dart-define=API_BASE_URL=http://10.0.2.2:5000
+```
+
+Release build:
+
+```bash
+flutter clean
+flutter build apk --release --dart-define=API_BASE_URL=http://10.0.2.2:5000
+```
+
+Rezultat: `apps/fittrack_mobile/build/app/outputs/flutter-apk/app-release.apk`
+
+## Kredencijali za testiranje
+
+| Kontekst | Korisničko ime | Lozinka | Uloga |
+|---|---|---|---|
+| Desktop verzija | desktop | test | Admin |
+| Mobilna verzija | mobile | test | Klijent |
+| Administrator | admin | test | Admin |
+| Trener (verifikovan) | trainer | test | Trener |
+| Klijent | client | test | Klijent |
+
+TODO: dopuniti tabelu kada seed bude gotov (dodatni treneri na čekanju verifikacije, klijenti s historijom treninga).
+
+## Plaćanje (Stripe sandbox)
+
+Plaćanje se testira Stripe test karticom:
+
+| Polje | Vrijednost |
+|---|---|
+| Broj kartice | 4242 4242 4242 4242 |
+| Datum isteka | bilo koji budući datum |
+| CVC | bilo koja tri broja |
+
+Plaćanje potvrđuje server provjerom kod Stripe-a, pa Stripe CLI nije potreban za testiranje.
+
+TODO: opisati opcionalni Stripe webhook i PayPal sandbox, ako bude implementiran.
+
+## Sistem preporuke
+
+Opis algoritma preporuke kalorija nalazi se u fajlu [recommender-dokumentacija.md](recommender-dokumentacija.md).
+
+TODO: fajl se kreira u koraku implementacije preporuke.
+
+## Funkcionalnosti
+
+TODO: kratak pregled funkcionalnosti po ulogama kada budu implementirane.

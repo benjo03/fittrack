@@ -1,0 +1,490 @@
+# FitTrack: Master plan
+
+Seminar project for Razvoj softvera II. Solo, target about 4 weeks (28 working days) including 5 to 7 days of release preparation.
+
+Sources of truth: `docs/SYLABUS.md` (rules), `docs/SYLABUS_CHECKLIST.md` (section letters A to M used below), `docs/FitTrack-projekat-sazetak.md` (scope). Status of every step is tracked in `docs/PROGRESS.md`.
+
+## How to use this plan
+
+- Steps are done strictly in order unless the dependency table says two steps can run in parallel.
+- Every step is one implementation prompt (half a day to one day). Flow per step: `/plan-step N` -> Benjamin approves -> implement -> build, test, verify -> `git add -A` -> `/review-step N` -> fix -> update PROGRESS.md -> one commit `Step N: <goal>`.
+- Every step ends with something that builds and runs through `docker compose up`.
+- "Checklist" names the SYLABUS_CHECKLIST sections the step must pass. Sections A, B, D and E apply to every step that touches the API; the list names the ones the step changes most.
+- A day is one focused working day.
+
+## 1. Repository layout
+
+```
+fittrack/
+├── CLAUDE.md
+├── README.md                         (Bosnian)
+├── .gitignore
+├── .env.example                      (.env is never committed)
+├── docker-compose.yml                (step 1.1)
+├── FitTrack.sln                      (step 1.1)
+├── recommender-dokumentacija.md      (step 6.2, Bosnian)
+├── .claude/
+│   ├── settings.json                 (blocks reading .env)
+│   ├── commands/plan-step.md
+│   ├── commands/review-step.md
+│   └── agents/step-reviewer.md
+├── docs/
+│   ├── MASTER_PLAN.md
+│   ├── PROGRESS.md
+│   ├── SETUP.md
+│   ├── SYLABUS.md
+│   ├── SYLABUS_CHECKLIST.md
+│   └── FitTrack-projekat-sazetak.md
+├── src/
+│   ├── FitTrack.Api/                 (Web API, SignalR hubs, EF Core, services, seeding, Dockerfile)
+│   │   ├── Controllers/
+│   │   ├── Hubs/
+│   │   ├── Services/                 (one folder per feature: interface + implementation)
+│   │   ├── Data/                     (DbContext, Configurations/, Migrations/, Seeding/)
+│   │   ├── Entities/
+│   │   ├── Dtos/                     (Requests/ and Responses/ per feature)
+│   │   ├── Exceptions/
+│   │   ├── Middleware/
+│   │   ├── Options/                  (strongly typed config bound from .env)
+│   │   ├── Constants/                (AppRoles, PagingConstants, ...)
+│   │   ├── SeedData/Images/
+│   │   └── Dockerfile
+│   ├── FitTrack.Worker/              (RabbitMQ consumer, SMTP sender, Dockerfile)
+│   └── FitTrack.Contracts/           (RabbitMQ message records and queue names shared by Api and Worker)
+├── tests/
+│   └── FitTrack.Api.Tests/           (xUnit: state machines, validation rules, recommender, records)
+└── apps/
+    ├── fittrack_shared/              (Dart package: API client, models, auth, 401 handling, validators, theme, common widgets)
+    ├── fittrack_desktop/             (Flutter Windows, Admin)
+    └── fittrack_mobile/              (Flutter Android, Trainer and Client)
+```
+
+Why a shared Dart package: the sylabus forbids keeping the same classes in two places (8.1, DRY). Desktop and mobile both use it through a path dependency.
+
+## 2. Data model (created in step 1.2, one initial migration)
+
+All FKs configured in EF configurations, `DeleteBehavior.Restrict` unless a cascade is clearly safe (plan children, workout children). Required fields NOT NULL and matching required UI fields. Enums stored as int with C# enums, never magic numbers.
+
+### Main tables (20, minimum is 10)
+
+| # | Table | Key fields |
+|---|---|---|
+| 1 | Users | Username (unique), Email (unique), PasswordHash, FirstName, LastName, PhoneNumber, RoleId, Gender, DateOfBirth, **HeightCm**, Bio, ProfileImagePath, TokenVersion, IsActive, CreatedAt |
+| 2 | TrainerVerifications | TrainerId, Status (Pending/Verified/Rejected), SubmittedAt, ReviewedById, ReviewedAt, RejectionReason |
+| 3 | Plans | TrainerId, Name, Description, SplitTypeId, DurationWeeks, Price, ImagePath, IsTemplate, SourcePlanId (self FK, personal copy), IsPublished, IsDeleted, CreatedAt |
+| 4 | PlanWorkouts | PlanId, Name, Order |
+| 5 | PlanExercises | PlanWorkoutId, ExerciseId, Order |
+| 6 | PlanExerciseSets | PlanExerciseId, Order, **SetType**, TargetReps (one number, per side when unilateral), TargetRir, **IsUnilateral** |
+| 7 | ClientPlans | ClientId, PlanId, PersonalPlanId, Status (Pending/Confirmed/Cancelled/Completed), StartDate, EndDate, CancellationReason, CancelledById, CancelledAt, ApprovedById, ApprovedAt, CompletedAt, CreatedAt. Filtered unique index (ClientId, PlanId) where Status in (Pending, Confirmed) |
+| 8 | ClientPlanStatusChanges | ClientPlanId, FromStatus, ToStatus, ChangedById, ChangedAt, Reason (audit trail) |
+| 9 | Payments | ClientPlanId, Amount, Currency, Status (Pending/Completed/Failed/Refunded), **Provider** (Stripe/PayPal), **ExternalPaymentId** (unique), **ExternalRefundId**, RefundedAmount, CreatedAt, PaidAt, RefundedAt |
+| 10 | WorkoutLogs | UserId, ClientPlanId, PlanWorkoutId, Name, **Status** (InProgress/Completed/Discarded), **StartedAt** (server UTC), **EndedAt**, **OriginalEndedAt**, **EndAdjustedAt**, CreatedAt. Filtered unique index (UserId) where Status = InProgress |
+| 11 | WorkoutLogExercises | WorkoutLogId, ExerciseId, Order |
+| 12 | WorkoutSets (entity `WorkoutSet`) | WorkoutLogExerciseId, Order, **SetType** (Normal/WarmUp), WeightKg, Reps, **IsUnilateral**, **RepsLeft**, **RepsRight**, Rir, **CompletedAt**. Check constraint: unilateral -> RepsLeft >= 1 and RepsRight >= 1; not unilateral -> RepsLeft and RepsRight are NULL |
+| 13 | HealthLogs | UserId, Date, WeightKg, CaloriesKcal. Unique (UserId, Date) |
+| 14 | UserGoals | UserId, GoalType (Lose/Maintain/Gain), IsCurrent, CreatedAt |
+| 15 | CalorieRecommendations | UserId, RecommendedCalories, MaintenanceCalories, GoalType, Phase, Explanation, DataPointsUsed, GeneratedAt |
+| 16 | Messages | ClientPlanId, SenderId, Content, SentAt, ReadAt |
+| 17 | Reviews | ClientPlanId (unique), Rating (1-5), Comment, CreatedAt |
+| 18 | **Notifications** | UserId, Type, Title, Body, IsRead, CreatedAt, ReadAt |
+| 19 | **News** | Title, Content, ImagePath, PublishedAt, CreatedById |
+| 20 | PasswordResetCodes | UserId, CodeHash, ExpiresAt, UsedAt, CreatedAt |
+
+### Reference tables
+
+Roles (seeded, names equal `AppRoles`, read-only), MuscleGroups, EquipmentTypes, SplitTypes, Exercises (Name, MuscleGroupId, EquipmentTypeId, Description, ImagePath, IsCustom, CreatedById, IsDeleted).
+
+The 10-table minimum is met twice over even if borderline tables (PlanExerciseSets, ClientPlanStatusChanges, PasswordResetCodes) are not counted. Every table has a feature that writes and reads it.
+
+### Model decisions
+
+- Trainer edits a client's plan on a **personal copy**: when a ClientPlan is confirmed, the catalog plan is deep-copied into a new Plan (`IsTemplate = false`, `SourcePlanId` = original) and linked as `PersonalPlanId`. Edits never touch the catalog plan.
+- Logout invalidation: `TokenVersion` on Users, written into the JWT; logout increments it; each request compares it through `IMemoryCache`.
+- The set entity is named `WorkoutSet` (table `WorkoutSets`), not `Set`, to avoid a clash with `DbContext.Set<T>()`.
+- Unilateral: `Reps` is used when not unilateral, `RepsLeft`/`RepsRight` when unilateral. Weight is one value per set. Volume = weight x (RepsLeft + RepsRight). Records use the best single side.
+- Warm-up sets (`SetType.WarmUp`) are excluded from volume, records and previous-performance comparison.
+- Only Completed workouts count for history statistics, records and the recommender activity factor. Discarded workouts stay in the database but are never shown in history.
+
+## 3. Phases and steps
+
+### Phase 0: Setup (0.5 day)
+
+**0.1 Repository and machine setup**
+- Claude (done in the planning thread): CLAUDE.md, README.md skeleton, .gitignore, .env.example, docs/MASTER_PLAN.md, docs/PROGRESS.md, docs/SETUP.md, .claude helpers.
+- Benjamin by hand: install and check tools (docs/SETUP.md section 1), prepare accounts and keys (section 2), create `.env` from `.env.example`, `git init`, first commit, public GitHub repository, enable release immutability (section 3), send the professor the PayPal and ML.NET questions (section 5 below).
+- Checklist: B, M (gitignore, public repo, immutability)
+- Done when: repo is on GitHub, public, immutability is on, `.env` exists locally and is ignored (`git check-ignore .env` prints `.env`).
+- Verify: `git status` clean, `git check-ignore -v .env`, GitHub Settings shows "Enable release immutability" checked.
+
+### Phase 1: Foundation (5.5 days)
+
+Everything later steps rely on: compose, config, layering, full data model, auth, seed, worker, Flutter shells.
+
+**1.1 Solution skeleton and Docker Compose** (0.5 day)
+- Goal: empty but running stack with no template leftovers.
+- Backend: `FitTrack.sln` with Api, Worker, Contracts, Api.Tests. Options classes for every `.env` value with `ValidateOnStart`. Dockerfiles for Api and Worker (multi-stage, pinned SDK and runtime tags). `docker-compose.yml`: sqlserver, rabbitmq (management image), api, worker; explicit version tags; one network; healthchecks; `depends_on: condition: service_healthy`; volumes for database and uploads; `env_file: .env`. `GET /health` used by the compose healthcheck.
+- DB: none yet.
+- Checklist: A, B, D (no template code, CORS once, Program.cs no duplicates)
+- Done when: `docker compose up -d --build` starts all 4 containers healthy without any code change; no `latest` tag anywhere.
+- Verify: `docker compose ps`, `curl http://localhost:5000/health`, `grep -rn "latest" docker-compose.yml src/*/Dockerfile` prints nothing. The API container receives a resolved connection string (no literal `${...}`), checked with the password masked: `docker compose exec api printenv DB_CONNECTION_STRING | sed 's/Password=[^;]*/Password=***/'` must show `Database=220324` and `Password=***`. If Compose does not interpolate inside `env_file`, write the full connection string in `.env.example` instead.
+
+**1.2 Full data model and initial migration** (1 day)
+- Goal: every must-have and should-have table exists so later steps rarely need migrations.
+- Backend: all entities and configurations from section 2, enums, check constraint on WorkoutSets, filtered unique indexes, delete behaviours, migration `InitialCreate`, migrations applied on API startup with retry until SQL Server is ready.
+- DB: database `220324` with all tables.
+- Checklist: C, D (enums, no magic numbers)
+- Done when: fresh `docker compose down -v && docker compose up -d --build` creates database `220324` with all 25 tables from section 2 (20 main including `WorkoutSets`, 5 reference) plus `__EFMigrationsHistory`.
+- Verify: `docker compose exec sqlserver /opt/mssql-tools18/bin/sqlcmd ... -Q "SELECT name FROM [220324].sys.tables"`; insert of an invalid unilateral row into `WorkoutSets` fails on the check constraint.
+
+**1.3 API cross-cutting base** (0.5 day)
+- Goal: shared plumbing every feature uses.
+- Backend: custom exceptions + exception middleware returning ProblemDetails (no stack trace outside Development), validation error format (field -> messages), `PagedRequest`/`PagedResult<T>` with `PagingConstants.MaxPageSize = 100`, `ICurrentUserService` over `IHttpContextAccessor`, structured `ILogger<T>` logging with request id, CORS from `CORS_ALLOWED_ORIGINS`, Swagger only in Development, `IMemoryCache` registration, generic reference-data service base for simple lookups.
+- Checklist: D
+- Done when: a request with `pageSize=1000` is capped at 100; an unknown route returns ProblemDetails; logs show method, path, status and duration.
+- Verify: `dotnet test` (paging and middleware unit tests), curl checks.
+
+**1.4 Authentication and authorization** (1 day)
+- Goal: secure login for all three roles.
+- Backend: `AppRoles` static class, `POST /auth/register/client`, `POST /auth/register/trainer` (creates TrainerVerification Pending; no role field accepted), `POST /auth/login` (body), `POST /auth/logout` (increments TokenVersion), `GET/PUT /users/me`, `PUT /users/me/password` (old password required), JWT with full validation and TokenVersion check in `OnTokenValidated` (also for SignalR `access_token`). PBKDF2 via `PasswordHasher`. Unverified trainers can log in but trainer-only actions return a clear business error.
+- DB: none.
+- Checklist: E, F (server validation, email/phone format), D
+- Done when: token works, logout makes the same token return 401, register ignores any role in the body.
+- Verify: curl/Swagger: login -> call `/users/me` -> logout -> same call returns 401; unit tests for password and token services.
+
+**1.5 Base seed** (0.5 day)
+- Goal: test data for every role from the first run.
+- Backend: idempotent runtime seeder (single hashing format), roles, users `desktop`, `admin` (Admin), `mobile`, `client` (Client), `trainer` (Trainer, Verified), extra trainers (Pending, Rejected) and clients, reference data, 40+ exercises with images copied from `SeedData/Images` into the uploads volume. Feature steps extend the seed with their own data.
+- Checklist: C (seed consistent, enough records, images), E (credentials table)
+- Done when: fresh volume -> all README accounts log in with `test`.
+- Verify: login for each README account; `SELECT COUNT(*)` per table.
+
+**1.6 Worker, RabbitMQ and password reset** (0.5 day)
+- Goal: the second service does real work (email) from day 3.
+- Backend: `FitTrack.Contracts.EmailMessage`, singleton publisher in the API, Worker with `AsyncEventingBasicConsumer`, manual ack, retry with exponential backoff (1, 2, 4, 8 s) then dead-letter queue, SMTP sending with MailKit, logs for every failure. `POST /auth/forgot-password` (6-digit code from `RandomNumberGenerator`, stored hashed, expiry from config, same response whether or not the email exists), `POST /auth/reset-password`.
+- Checklist: A (worker, retry, singleton), E (reset codes), B
+- Done when: forgot-password sends a real email through the Worker; stopping SMTP shows retries and a dead-letter entry in the logs.
+- Verify: `docker compose logs worker`, real inbox, RabbitMQ management UI queue counters.
+
+**1.7 Flutter shared package and desktop shell** (1 day)
+- Goal: desktop admin can log in and log out against the real API.
+- Client: `fittrack_shared` (API client reading `String.fromEnvironment('API_BASE_URL')`, auth token storage, 401 -> logout and redirect, error parsing that shows server validation messages, paged list helper, validators, confirm dialog, disabled-with-reason button, dark theme with cyan `#00dbe9`, bundled Sora and Space Grotesk fonts). `fittrack_desktop`: login (Admin role only), navigation shell with Back and X, logout.
+- Checklist: B (dart-define), F, H (401), G
+- Done when: `flutter run -d windows --dart-define=API_BASE_URL=http://localhost:5000` logs in as `desktop`; non-admin login is refused with a clear message.
+- Verify: `flutter analyze` in both packages, manual run.
+
+**1.8 Mobile shell and account screens** (0.5 day)
+- Goal: trainer and client can register, log in, reset password.
+- Client: `fittrack_mobile` with role-based navigation (Trainer, Client), login, register as client or trainer, forgot and reset password, logout, trainer "awaiting verification" state.
+- Checklist: H (reset password, 401), F, B (10.0.2.2)
+- Done when: on the AVD with `API_BASE_URL=http://10.0.2.2:5000` all flows work end to end, including the reset email.
+- Verify: manual AVD run, `flutter analyze`.
+
+### Phase 2: Admin core (2.5 days)
+
+**2.1 Reference data CRUD** (0.5 day)
+- Goal: admin manages muscle groups, equipment types and split types.
+- Backend: paged and searchable CRUD endpoints (Admin only for writes), unique names, delete blocked when in use with a message naming the usage.
+- Desktop: one reusable reference-data screen with search, add/edit dialog, delete with confirmation, disabled delete with reason.
+- Checklist: C (delete blocking), D, F, G (CRUD for all reference data, search parameter)
+- Done when: all three tables manageable; deleting a used muscle group shows why it is blocked.
+- Verify: endpoint calls with Admin and Client tokens (Client gets 403 on writes), desktop manual check.
+
+**2.2 Exercises with images** (1 day)
+- Goal: exercise catalog managed on desktop, custom exercises ready for mobile.
+- Backend: exercises CRUD with filters (name, muscle group, equipment), visibility filter `IsCustom = false OR CreatedById = currentUser`, soft delete blocked when used in an active plan, image upload endpoint (size, MIME, magic bytes), authorized image download endpoint.
+- Desktop: exercise list with image, search and filters, add/edit form with image picker (image at most 50% of the form), delete with confirmation and disabled reason.
+- Checklist: C, D, E (upload checks, ownership), F, G
+- Done when: admin adds an exercise with an image and sees it on top of the list without refresh; a renamed `.exe` as `.png` is rejected.
+- Verify: curl upload of a fake image -> 400; desktop manual check.
+
+**2.3 Trainer verification and user management** (1 day)
+- Goal: admin verifies trainers and manages users.
+- Backend: TrainerVerification state machine (Pending -> Verified/Rejected, rejection requires reason, reviewer and time stored), email to trainer through the Worker, users list with search and role filter, admin user edit without password, admin password change without old password, activate/deactivate.
+- Desktop: verification screen with Pending/Verified/Rejected tabs and reason dialog, users list and edit form with "Izmijeni lozinku" toggle.
+- Checklist: I (state machine, audit, rejection reason), F (password rules), G, E
+- Done when: rejecting without reason is refused by the server; verified trainer can create plans afterwards; email received.
+- Verify: unit tests for allowed and forbidden transitions, endpoint calls, desktop check.
+
+### Phase 3: Plans and purchase (4 days)
+
+**3.1 Plans API** (0.5 day)
+- Goal: trainers create and maintain plans.
+- Backend: plan CRUD for verified trainers (owner only), nested workouts, exercises and sets (SetType, TargetReps, TargetRir, IsUnilateral), reorder, publish/unpublish, soft delete blocked while a ClientPlan is active. Catalog endpoint for clients: filter by split type, duration, price range; sort by rating, price, newest; paged; average rating in the DTO.
+- Checklist: D (N+1, paging), E (ownership), C, F
+- Done when: a full plan is created with one request and read back in order; another trainer gets 403.
+- Verify: tests for ownership and ordering, endpoint calls.
+
+**3.2 Mobile trainer plan builder** (1 day)
+- Goal: trainer builds a plan on the phone.
+- Mobile: my plans list, plan editor (name, split type dropdown, weeks, price, workouts, exercise picker with images, sets with reps, RIR, set type and unilateral switch, drag to reorder), publish toggle, delete with confirmation.
+- Checklist: F, H, G-like search on lists
+- Done when: trainer creates and publishes a plan on the AVD; it appears in the catalog.
+- Verify: manual AVD run.
+
+**3.3 Mobile plan catalog and details** (0.5 day)
+- Goal: client browses plans (master-details).
+- Mobile: catalog with split type, duration and price filters, rating and sort; plan details with workouts and exercises (master-details); trainer profile with rating.
+- Checklist: H (overview, details, master-details), F
+- Done when: filters work against the server; no IDs visible.
+- Verify: manual AVD run.
+
+**3.4 Payments with Stripe behind IPaymentService** (1 day)
+- Goal: client buys a plan with a real Stripe sandbox payment.
+- Backend: `IPaymentService` with `StripePaymentService`. `POST /client-plans` creates ClientPlan Pending and Payment Pending; amount taken from the plan in the database; refused if an open or completed payment or an active ClientPlan for the same plan exists. PaymentIntent created server side. Confirmation is server side and idempotent through two paths: `POST /payments/{id}/verify` (server retrieves the PaymentIntent from Stripe, works on a clean machine without Stripe CLI) and the signed webhook `payment_intent.succeeded`. `IsPaid` in DTOs. Notification rows are written later in 4.1; this step publishes a receipt email.
+- Mobile: buy button with confirmation dialog, Stripe PaymentSheet, "Plaćeno" state, buy button hidden for paid plans.
+- Checklist: J, I (duplicates), E
+- Done when: test card 4242 pays, payment becomes Completed exactly once even if verify and webhook both arrive.
+- Verify: tests for idempotency and double-purchase refusal; Stripe dashboard shows the payment; repeated verify call changes nothing.
+
+**3.5 ClientPlan state machine, cancel and refund** (1 day)
+- Goal: the full business flow with audit.
+- Backend: central `ClientPlanStateMachine`: Pending -> Confirmed (trainer accepts, personal plan copy created) | Cancelled (trainer rejects with reason, client or admin cancels with reason). Confirmed -> Cancelled (client or admin, reason) | Completed (trainer or client, only after EndDate). Every cancel of a paid plan refunds the actually charged amount through `IPaymentService` in the same transaction scope; ClientPlanStatusChanges row for every transition; emails through the Worker.
+- Mobile: client "Moji planovi" with status and cancel dialog (reason); trainer "Zahtjevi" with accept and reject (reason).
+- Desktop: client plans list with search by client, trainer, status; admin cancel with reason; status history view.
+- Checklist: I, J (refund), F, G
+- Done when: reject refunds in Stripe and shows Cancelled; forbidden transitions return 400 with a clear message.
+- Verify: unit tests for the transition table, Stripe dashboard refund, manual checks on both apps.
+
+### Phase 4: Notifications, chat, news (2.5 days)
+
+**4.1 Notifications with SignalR** (1 day)
+- Goal: read/unread notifications for every relevant event, refreshed live.
+- Backend: `INotificationService` writing Notification rows and pushing through `NotificationHub` (user group from the token). Hook into all existing events: purchase (trainer), payment completed (client), confirm, reject, cancel, refund, trainer verification result. Paged list, unread count, mark read, mark all read.
+- Mobile and desktop: bell with unread badge updated live, list, mark read.
+- Checklist: K, C (Notifications table), E
+- Done when: trainer confirms on one emulator and the client badge updates without refresh.
+- Verify: two clients side by side; endpoint calls.
+
+**4.2 Chat** (1 day)
+- Goal: client and trainer talk in the context of a ClientPlan.
+- Backend: `ChatHub` checks that the user is the client or the plan's trainer; paged message history; mark as read; notification for a new message.
+- Mobile: conversation list per ClientPlan with unread indicator, chat screen.
+- Checklist: E (hub membership), K, D
+- Done when: messages arrive live; a third user cannot join the conversation (hub rejects).
+- Verify: manual two-emulator check, hub membership unit test.
+
+**4.3 News** (0.5 day)
+- Goal: admin publishes news with image, users read them.
+- Backend: News CRUD (Admin writes), paged list without large data, details endpoint.
+- Desktop: news list with search, form with image and date-time picker.
+- Mobile: news list with image and date, details.
+- Checklist: K (news), G, F
+- Done when: new item appears on mobile with image and date.
+- Verify: manual.
+
+### Phase 5: Workout logging (2.5 days)
+
+Includes the base of should-have 1 (StartedAt/EndedAt, statuses, one active workout), because the logging model is built on it.
+
+**5.1 Workouts API** (1 day)
+- Goal: server side of an active workout.
+- Backend: start (empty or from a plan workout of a Confirmed ClientPlan; StartedAt = UtcNow; second active workout refused, unique index violation mapped to a conflict message), get active, add/remove/reorder exercises, add/update/remove sets, complete set (CompletedAt), finish (EndedAt validated: after StartedAt, not in the future, not before last set CompletedAt), discard (status, not delete), create custom exercise (visible only to its creator).
+- Checklist: D, E (ownership), F, I-like status rules
+- Done when: one active workout per user enforced by service and index; invalid EndedAt refused with clear messages.
+- Verify: unit tests for EndedAt rules and the single-active rule, endpoint calls.
+
+**5.2 Mobile active workout** (1 day)
+- Goal: client logs a workout on the phone.
+- Mobile: start from plan or empty, elapsed timer from StartedAt, set rows (weight, reps, RIR, complete checkbox), add exercises including custom, local rest timer (no background notification), finish and discard with confirmation dialogs, resume active workout after app restart.
+- Checklist: F, H
+- Done when: a full workout is logged and finished on the AVD.
+- Verify: manual AVD run.
+
+**5.3 Workout history (master-details)** (0.5 day)
+- Goal: client sees and edits past workouts.
+- Backend: paged history of Completed workouts with date filter, details endpoint, edit sets.
+- Mobile: history list -> workout details -> exercises and sets; edit sets.
+- Checklist: H (history, details, master-details), D
+- Done when: finished workout is on top of the history without refresh.
+- Verify: manual.
+
+### Phase 6: Profile, health log, recommender, progress (2.5 days)
+
+**6.1 Profile and health log** (1 day)
+- Goal: inputs for the recommender are really entered.
+- Backend: profile edit (name, phone, gender, date of birth, HeightCm, photo upload with checks), health log CRUD (one entry per day, paged), current goal (history kept).
+- Mobile: profile view and edit with photo and "Izmijeni lozinku", health log list and daily entry form with date picker, goal selector.
+- Checklist: H (profile, photo), F, E (upload, ownership), C
+- Done when: profile and health entries saved and validated on server and client.
+- Verify: manual, endpoint calls with invalid values.
+
+**6.2 Calorie recommender** (1 day)
+- Goal: explainable recommendation exactly as documented.
+- Backend: phase 1 Harris-Benedict with activity factor from Completed workouts in the last 7 days; phase 2 after 14 days of data: 30-day window, weekly averages, linear regression of weight, `maintenance = avg_calories - (avg_weight_change * 7700 / period_days)`, deficit or surplus by goal. All signals used: calories, weight, workouts, goal, gender, age, height. Regenerated after every health log entry and goal change (same transaction). Explanation text in Bosnian. Seed 30+ days of health logs for the `client` account.
+- Docs: `recommender-dokumentacija.md` (Bosnian) matching the code.
+- Mobile: recommendation card with explanation and phase.
+- Checklist: L
+- Done when: unit tests cover both phases with fixed data; documentation formulas match the code.
+- Verify: `dotnet test`, manual check with seeded client.
+
+**6.3 Progress charts** (0.5 day)
+- Goal: client sees progress.
+- Backend: weight over time, weekly volume per muscle group, personal records per exercise, each one GroupBy query.
+- Mobile: charts screen.
+- Checklist: D (GroupBy, no N+1), H
+- Done when: charts show seeded data.
+- Verify: manual, query log shows one query per chart.
+
+### Phase 7: Trainer tools and reviews (1.5 days)
+
+**7.1 Trainer client dashboard and plan editing** (1 day)
+- Goal: trainer follows and adjusts clients.
+- Backend: trainer's clients (paged, search) with plan progress, last weight trend and unread message count; client's health log (only for the trainer's active clients); edit the personal plan copy.
+- Mobile: "Moji klijenti" dashboard, client details, health log view, plan editor reused on the personal copy.
+- Checklist: E (ownership), D, H
+- Done when: trainer edits a client's plan; the catalog plan is unchanged; client sees the change.
+- Verify: manual, ownership test.
+
+**7.2 Reviews** (0.5 day)
+- Goal: client rates trainer after a Completed plan.
+- Backend: create review only for own Completed ClientPlan, one per ClientPlan, average rating feeds catalog sort.
+- Mobile: rating dialog from completed plan, ratings on plan and trainer views.
+- Checklist: I (review only after Completed, duplicates)
+- Done when: review on a Confirmed plan is refused with a clear message.
+- Verify: tests, manual.
+
+### Phase 8: Desktop reporting (1.5 days)
+
+**8.1 Admin dashboard** (0.5 day)
+- Goal: totals and charts for the admin.
+- Backend: one aggregate endpoint (revenue, active plans, trainers, clients, monthly revenue, top 5 trainers by revenue) with GroupBy queries and short `IMemoryCache` caching.
+- Desktop: dashboard cards and charts.
+- Checklist: D, G
+- Verify: numbers match SQL checks.
+
+**8.2 Two PDF reports** (1 day)
+- Goal: downloadable and printable reports.
+- Backend: report data endpoints with date range and filters (revenue by month and trainer; user activity: workouts, health logs and active plans per user), bounded and aggregated.
+- Desktop: report screen with parameters, preview, save as PDF and print (Flutter `pdf` and `printing`).
+- Checklist: G (2 PDF reports, search parameter)
+- Done when: both PDFs save and print on Windows.
+- Verify: manual.
+
+> **MINIMUM VIABLE SUBMISSION (end of Phase 8, about day 23)**
+> All sylabus requirements are covered. From here the project can go straight to Phase 10 and be handed in.
+
+### Phase 9: Should-have features (3 days, in priority order)
+
+**9.1 Forgotten-workout adjustment and end time audit** (0.5 day)
+- Goal: fix workouts left running.
+- Backend: finish accepts end mode (now, custom time, last set time); when the active workout is older than `WORKOUT_FORGOTTEN_THRESHOLD_MINUTES` without activity the API flags it; OriginalEndedAt and EndAdjustedAt stored when EndedAt is adjusted, also from history.
+- Mobile: prompt on opening a forgotten workout with the 3 options, default last set time; date-time picker for custom time; edit end time in history.
+- Checklist: D (no magic numbers, UtcNow), F
+- Verify: unit tests for the three modes and validation; manual with a seeded old InProgress workout.
+
+**9.2 Unilateral sets** (1 day)
+- Goal: per-set left/right reps.
+- Backend: validation matching the check constraint, volume as sum of sides, records as best side, imbalance hint data.
+- Mobile: unilateral switch per set in plan builder, active workout and history edit; new set copies the toggle from the previous set of the same exercise; switch on prefills both sides from Reps; switch off keeps the higher value after a confirmation dialog.
+- Checklist: C (constraint), F
+- Verify: tests for validation and volume; manual.
+
+**9.3 Previous performance** (0.5 day)
+- Backend: for all exercises in the active workout, one query for the last Completed workout's normal sets.
+- Mobile: "Prošli put" next to each set.
+- Checklist: D (no N+1)
+- Verify: query log shows one query.
+
+**9.4 Personal record detection** (0.5 day)
+- Backend: on finish, detect new records (heaviest weight, most reps at a weight, single side for unilateral, normal sets only) in one query; notification "Novi lični rekord".
+- Mobile: PR badge on the set and in workout summary.
+- Checklist: K, D
+- Verify: unit tests; manual.
+
+**9.5 Warm-up set marker** (0.5 day)
+- Backend: SetType filter applied to volume, records, previous performance; seed some warm-up sets.
+- Mobile: set type selector, warm-up shown as "W".
+- Checklist: D, F
+- Verify: volume and records ignore warm-up sets in tests.
+
+### Phase 10: Sylabus review and release (5 to 7 days)
+
+**10.1 Full checklist pass** (2 days): run `/review-step` style review over the whole repository for every section A to M; fix every fail; remove dead code, unused imports, leftover TODOs in code.
+**10.2 Documentation and seed review** (0.5 day): README accurate (commands, credentials, Stripe test card, feature list), `recommender-dokumentacija.md` matches code, seed covers every screen.
+**10.3 Clean-machine test** (1 day): fresh clone into a new folder, `.env` from the ZIP, `docker compose up -d --build` with empty volumes; Windows release EXE against `localhost`; APK dragged into a wiped AVD against `10.0.2.2`; walk every role's main flows; fix and repeat.
+**10.4 Release** (0.5 to 1 day):
+- `flutter clean` + release builds, `fit-build-20gg-mm-dd.zip` (APK + Windows `Release` folder).
+- Regenerate `.env-tajne.zip` from the final `.env` (docs/SETUP.md section 4), commit it, verify it is tracked with `git ls-files | grep env-tajne`, and test extracting it in a fresh clean clone before the release.
+- Check immutability is on, draft release with tag `predaja-20gg-mm-dd`, upload and verify the ZIP, publish; DL gets the exact `releases/tag/...` link and the ZIP password.
+- Updated prijava document attached with the delivery. It must describe exactly what was implemented, including News, Notifications, the workout timer and every should-have feature that was built; it must remove every cut feature; mobile prototypes at most 14 cm high; mockups added for new screens that were built (for example the unilateral toggle); the PayPal note answered.
+**Buffer** (1 to 2 days).
+
+## 4. Dependencies and parallel work
+
+| Step | Depends on | Can run in parallel with |
+|---|---|---|
+| 1.1 | 0.1 | none |
+| 1.2 | 1.1 | 1.7 (shared package parts that do not call the API) |
+| 1.3 | 1.1 | 1.2 |
+| 1.4 | 1.2, 1.3 | 1.7 |
+| 1.5 | 1.4 | 1.7 |
+| 1.6 | 1.4 | 1.7, 1.8 |
+| 1.7 | 1.1 | 1.2 to 1.6 |
+| 1.8 | 1.6, 1.7 | 2.1 API part |
+| 2.1 | 1.5, 1.7 | 1.8 |
+| 2.2 | 2.1 | 3.1 |
+| 2.3 | 1.6, 1.7 | 3.1 |
+| 3.1 | 2.2 | 2.3 |
+| 3.2 | 3.1, 1.8 | 3.3, 2.3 desktop part |
+| 3.3 | 3.1, 1.8 | 3.2 |
+| 3.4 | 3.3 | 4.3 |
+| 3.5 | 3.4, 1.6 | 4.3 |
+| 4.1 | 3.5, 2.3 | 4.3 |
+| 4.2 | 4.1 | 5.1 |
+| 4.3 | 2.1 | 3.4 to 4.2 |
+| 5.1 | 3.5, 2.2 | 4.2, 8.1 |
+| 5.2 | 5.1 | 6.1 API part, 8.1 |
+| 5.3 | 5.2 | 6.1 |
+| 6.1 | 1.8 | 5.x |
+| 6.2 | 6.1, 5.1 | 7.2, 8.x |
+| 6.3 | 5.3 | 7.1, 8.x |
+| 7.1 | 3.5, 4.2, 6.1 | 8.x |
+| 7.2 | 3.5 | 6.x, 8.x |
+| 8.1 | 3.5 | any mobile step |
+| 8.2 | 8.1, 5.3, 6.1 | any mobile step |
+| 9.1 to 9.5 | 5.3 and their numbered predecessor | 9.3 can run with 9.2 |
+
+Parallel lanes in practice:
+- Recommended: one Claude Code session at a time. The "parallel with" column shows what does not block what; it is not an instruction to run sessions side by side.
+- A second session is allowed only when one session works only in `apps/fittrack_desktop` and the other only in `apps/fittrack_mobile`, never on the same files (including `apps/fittrack_shared`, `src/` and `docs/PROGRESS.md`) and never in the same git working tree.
+- If two sessions are used, give each its own git worktree (`git worktree add ../fittrack-mobile step-N`) or branch, and merge one step at a time so each step still gets its own commit and review.
+- Still finish each feature end to end (API, then screen) before starting the next feature.
+
+## 5. Time estimate and cut line
+
+| Phase | Days | Running total |
+|---|---|---|
+| 0 Setup | 0.5 | 0.5 |
+| 1 Foundation | 5.5 | 6.0 |
+| 2 Admin core | 2.5 | 8.5 |
+| 3 Plans and purchase | 4.0 | 12.5 |
+| 4 Notifications, chat, news | 2.5 | 15.0 |
+| 5 Workout logging | 2.5 | 17.5 |
+| 6 Profile, health, recommender, charts | 2.5 | 20.0 |
+| 7 Trainer tools, reviews | 1.5 | 21.5 |
+| 8 Desktop reporting | 1.5 | **23.0 (MVS)** |
+| 9 Should-haves | 3.0 | 26.0 |
+| 10 Review and release | 5.0 to 7.0 | 31.0 to 33.0 |
+
+**The full plan does not fit in 28 days.** Phases 0 to 8 plus the minimum 5 release days fill exactly 28 days. The three should-have days do not fit unless earlier phases run ahead of the estimate.
+
+> **CUT LINE (strict 28 days): between Phase 8 and Phase 9.**
+> Cut from the bottom, in this order: 9.5 warm-up marker, 9.4 PR detection, 9.3 previous performance, 9.2 unilateral sets, 9.1 forgotten-workout adjustment.
+> Every half day saved before Phase 9 moves the line down by one step (9.1 first). The database already contains all should-have columns, so cutting a step only leaves unused defaults: when a step is cut, remove its unused columns in Phase 10 so no table field lacks a function.
+> Never cut anything in Phases 1 to 8 or Phase 10.
+
+Optional PayPal step (P.1, 1 day: `PayPalPaymentService` with Orders API sandbox, deep-link return, refund) is placed after 9.5 if the professor says Stripe is enough. If he requires PayPal, P.1 moves directly after 3.5 and pushes the cut line up by one day (cut 9.1 too).
+
+## 6. Open questions and risks to settle before step 1.1
+
+1. **PayPal**: ask the professor whether Stripe alone satisfies his note. Default: Stripe only, PayPal optional after 9.5.
+2. **ML.NET**: ask whether the recommender must use ML.NET. Default: plain C# regression as documented; if ML.NET is required, phase 2 becomes an ML.NET regression (+1 day in 6.2).
+3. **Submission date**: the exact deadline of the exam term decides whether day 28 is real; confirm it.
+4. **ClientPlan flow (proposed default)**: purchase creates Pending + payment; trainer accepts (Confirmed) or rejects with reason (Cancelled + full refund); client or admin may cancel Pending or Confirmed with reason and a full refund of the charged amount; Completed only after EndDate. Confirm or change the refund rule for Confirmed plans.
+5. **Roles and statuses**: Roles is a seeded read-only table and statuses are C# enums (needed by the state machines). The sylabus asks for CRUD of "statuses" as reference data; confirm this reading with the professor if unsure.
+6. **Stripe on the reviewer's machine**: webhooks need Stripe CLI, which the reviewer will not run. Server-side verification (`POST /payments/{id}/verify`) is the primary confirmation path; the webhook is an extra path. Both idempotent.
+7. **Currency**: `.env.example` uses `bam`; check it in the Stripe test dashboard on day 1, otherwise use `eur`.
+8. **Trainer verification input**: the summary does not mention a certificate upload. Default: trainer bio only, admin decides. Confirm.
+9. **SQL Server container** needs about 2 GB RAM in Docker Desktop (WSL 2). Check Docker resources before 1.1.
+10. **Seed images and fonts** must be free to redistribute (own photos or CC0); fonts are bundled so the clean-machine test works offline.
+11. **Holidays**: the 28-day window crosses New Year; plan the calendar so Phase 10 does not fall on days you cannot work.
