@@ -67,3 +67,6 @@ uploads/
 
 # Claude Code local settings
 .claude/settings.local.json
+
+# IDE-generated launch profiles; configuration comes from .env
+launchSettings.json
