@@ -6,7 +6,7 @@ Status: `todo`, `in progress`, `done`, `cut`. A step is `done` only after build,
 | Step | Goal | Checklist | Status | Commit | Notes |
 |---|---|---|---|---|---|
 | 0.1 | Repository and machine setup | B, M | done | c72b323 | Manual setup done 2026-12-15 |
-| 1.1 | Solution skeleton and Docker Compose | A, B, D | todo | | |
+| 1.1 | Solution skeleton and Docker Compose | A, B, D | done | | Commit "Step 1.1: Solution skeleton and Docker Compose". SDK pinned in global.json. Alpine images (invariant globalization: use explicit date formats in emails). SQL Server published on host port 14333, RabbitMQ management on 15672. Worker healthcheck uses a heartbeat file |
 | 1.2 | Full data model and initial migration | C, D | todo | | |
 | 1.3 | API cross-cutting base | D | todo | | |
 | 1.4 | Authentication and authorization | E, F, D | todo | | |

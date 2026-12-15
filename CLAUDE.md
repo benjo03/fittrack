@@ -37,7 +37,7 @@ Sources of truth: `docs/SYLABUS.md` (rules, never edit), `docs/SYLABUS_CHECKLIST
 - RabbitMQ: one singleton publisher connection; Worker uses `AsyncEventingBasicConsumer`, exponential backoff retry (1, 2, 4, 8 s), dead-letter queue, no empty catch blocks.
 
 ## Security
-- JWT with signature, issuer, audience and lifetime validation. `[Authorize]` on every controller; `[AllowAnonymous]` only on login, register, forgot and reset password, and the Stripe webhook (verified by signature).
+- JWT with signature, issuer, audience and lifetime validation. `[Authorize]` on every controller; `[AllowAnonymous]` only on login, register, forgot and reset password, and the Stripe webhook (verified by signature). The only other unauthenticated endpoint is `GET /health`, mapped as a plain health-check endpoint (no `[AllowAnonymous]` attribute, no global auth policy) that exposes no data.
 - Admin endpoints use `[Authorize(Roles = AppRoles.Admin)]`. Role names in seed equal `AppRoles`.
 - The current user's id comes only from the token (`ICurrentUserService.UserId`), never from route or body. Users change only their own data; Admin may change others.
 - Register endpoints never accept a role. Login is a POST body. Logout invalidates the token on the server (token version claim).

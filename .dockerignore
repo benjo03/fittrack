@@ -1,0 +1,11 @@
+.env
+.env.*
+!.env.example
+.git
+.claude
+**/bin
+**/obj
+apps
+docs
+tests
+*.md

@@ -61,7 +61,9 @@ docker compose up -d --build
 
 API je dostupan na `http://localhost:5000`. Baza se kreira i puni test podacima automatski pri prvom pokretanju.
 
-TODO: dodati adresu RabbitMQ management konzole i vrijeme potrebno za prvo pokretanje kada docker-compose.yml bude gotov.
+RabbitMQ management konzola je dostupna na `http://localhost:15672` (korisničko ime i lozinka iz `.env`). SQL Server je za ručno provjeravanje (npr. SSMS) dostupan na `localhost,14333` (korisnik `sa`, lozinka `SA_PASSWORD` iz `.env`).
+
+TODO: dodati vrijeme potrebno za prvo pokretanje nakon mjerenja na čistoj mašini.
 
 ## Pokretanje Flutter aplikacija
 
