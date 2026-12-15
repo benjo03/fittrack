@@ -100,15 +100,15 @@ Keep it in sync:
 - Check that it is tracked: `git ls-files | grep env-tajne` prints `.env-tajne.zip`.
 - Check that a clean clone can extract it: clone the repository into a new folder, run `7z x .env-tajne.zip`, enter the password, and confirm `.env` appears next to `docker-compose.yml` and `docker compose up -d --build` starts.
 
-## 5. Installed versions (fill in)
+## 5. Installed versions
 
 | Tool | Version |
 |---|---|
-| .NET SDK | |
-| dotnet-ef | |
-| Flutter | |
-| Dart | |
-| Docker Desktop | |
-| Android emulator image | |
-| Git | |
-| gh | |
+| .NET SDK | 10.0.405 (11.0.101 also installed; repo pinned to 10 by global.json) |
+| dotnet-ef | 10.0.16 |
+| Flutter | 3.50.3 |
+| Dart | 3.14.3 |
+| Docker Desktop | 4.102.0 (Docker 29.10.1, Compose v5.8.1) |
+| Android emulator image | Pixel 9, API 35, Google APIs x86_64 |
+| Git | 2.45.1 |
+| gh | 2.106.1 |
