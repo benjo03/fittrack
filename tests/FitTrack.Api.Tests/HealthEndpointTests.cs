@@ -1,7 +1,10 @@
 using System.Net;
 using FitTrack.Api.Constants;
+using FitTrack.Api.Data;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 
 namespace FitTrack.Api.Tests;
 
@@ -9,7 +12,17 @@ public class HealthEndpointTests
 {
     private static WebApplicationFactory<Program> CreateFactory(Dictionary<string, string?> values) =>
         new WebApplicationFactory<Program>().WithWebHostBuilder(host =>
-            host.ConfigureAppConfiguration((_, configuration) => configuration.AddInMemoryCollection(values)));
+        {
+            host.ConfigureAppConfiguration((_, configuration) => configuration.AddInMemoryCollection(values));
+            // The tests never have a SQL Server, so the startup migration service is taken out of the host.
+            host.ConfigureServices(services =>
+            {
+                var migration = services.Single(descriptor =>
+                    descriptor.ServiceType == typeof(IHostedService)
+                    && descriptor.ImplementationType == typeof(DatabaseMigrationService));
+                services.Remove(migration);
+            });
+        });
 
     [Fact]
     public async Task Health_returns_healthy_without_a_token()

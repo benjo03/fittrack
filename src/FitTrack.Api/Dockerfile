@@ -9,6 +9,9 @@ RUN dotnet publish src/FitTrack.Api/FitTrack.Api.csproj -c Release -o /app/publi
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0.16-alpine3.24 AS final
 WORKDIR /app
+# Microsoft.Data.SqlClient does not run in the globalization-invariant mode that Alpine images enable by default.
+RUN apk add --no-cache icu-libs icu-data-full
+ENV DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=false
 # Pre-create the uploads folder owned by the non-root user so a fresh named volume inherits that ownership.
 RUN mkdir -p /app/uploads && chown app:app /app/uploads
 COPY --from=build --chown=app:app /app/publish .

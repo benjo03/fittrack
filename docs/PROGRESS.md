@@ -7,7 +7,7 @@ Status: `todo`, `in progress`, `done`, `cut`. A step is `done` only after build,
 |---|---|---|---|---|---|
 | 0.1 | Repository and machine setup | B, M | done | c72b323 | Manual setup done 2026-12-15 |
 | 1.1 | Solution skeleton and Docker Compose | A, B, D | done | 623291f | Commit "Step 1.1: Solution skeleton and Docker Compose". SDK pinned in global.json. Alpine images (invariant globalization: use explicit date formats in emails). SQL Server published on host port 14333, RabbitMQ management on 15672. Worker healthcheck uses a heartbeat file |
-| 1.2 | Full data model and initial migration | C, D | todo | | |
+| 1.2 | Full data model and initial migration | C, D | done | | Commit "Step 1.2: Full data model and initial migration". 25 tables, migrations applied on startup with retry. The API image installs ICU and turns invariant globalization off, because SqlClient does not run in invariant mode on Alpine (the Worker stays invariant). Extra integrity rules approved in the plan: Reviews rating check, one current UserGoal, one Pending TrainerVerification per trainer. Roles are empty until step 1.5 |
 | 1.3 | API cross-cutting base | D | todo | | |
 | 1.4 | Authentication and authorization | E, F, D | todo | | |
 | 1.5 | Base seed | C, E | todo | | |

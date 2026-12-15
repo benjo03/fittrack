@@ -1,9 +1,11 @@
 using FitTrack.Api.Constants;
+using FitTrack.Api.Data;
 using FitTrack.Api.Options;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddFitTrackOptions(builder.Configuration);
+builder.Services.AddFitTrackData();
 builder.Services.AddHealthChecks();
 
 var app = builder.Build();
