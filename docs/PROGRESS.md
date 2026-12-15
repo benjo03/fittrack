@@ -5,7 +5,7 @@ Status: `todo`, `in progress`, `done`, `cut`. A step is `done` only after build,
 
 | Step | Goal | Checklist | Status | Commit | Notes |
 |---|---|---|---|---|---|
-| 0.1 | Repository and machine setup | B, M | in progress | | Planning files created; manual setup pending |
+| 0.1 | Repository and machine setup | B, M | done | c72b323 | Manual setup done 2026-12-15 |
 | 1.1 | Solution skeleton and Docker Compose | A, B, D | todo | | |
 | 1.2 | Full data model and initial migration | C, D | todo | | |
 | 1.3 | API cross-cutting base | D | todo | | |
@@ -20,7 +20,7 @@ Status: `todo`, `in progress`, `done`, `cut`. A step is `done` only after build,
 | 3.1 | Plans API | D, E, C, F | todo | | |
 | 3.2 | Mobile trainer plan builder | F, H | todo | | |
 | 3.3 | Mobile plan catalog and details | H, F | todo | | |
-| 3.4 | Payments with Stripe behind IPaymentService | J, I, E | todo | | |
+| 3.4 | Payments with Stripe behind IPaymentService | J, I, E | todo | | Check the BAM currency in the Stripe test dashboard first, otherwise use EUR |
 | 3.5 | ClientPlan state machine, cancel and refund | I, J, F, G | todo | | |
 | 4.1 | Notifications with SignalR | K, C, E | todo | | |
 | 4.2 | Chat | E, K, D | todo | | |
