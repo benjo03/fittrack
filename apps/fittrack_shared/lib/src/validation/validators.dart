@@ -38,7 +38,7 @@ abstract final class Validators {
   static final _resetCode = RegExp(r'^[0-9]{6}$');
 
   static String? username(String? value) =>
-      _requiredWithin(value, usernameMaxLength, usernameTooLongMessage);
+      _requiredWithin(value?.trim(), usernameMaxLength, usernameTooLongMessage);
 
   /// For signing in: strength rules apply only when a password is set.
   static String? loginPassword(String? value) =>

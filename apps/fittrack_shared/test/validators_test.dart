@@ -6,6 +6,7 @@ void main() {
     expect(Validators.username(null), Validators.requiredMessage);
     expect(Validators.username('   '), Validators.requiredMessage);
     expect(Validators.username('a' * 50), isNull);
+    expect(Validators.username(' ${'a' * 50} '), isNull);
     expect(Validators.username('a' * 51), Validators.usernameTooLongMessage);
   });
 
