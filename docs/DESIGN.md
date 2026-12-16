@@ -4,7 +4,6 @@
 The files in `docs/design/` (Material Theme Builder export) are the source of truth for the theme built in the first Flutter step.
 - `docs/design/lib/theme.dart`: Material 3 color schemes (light and dark, each with medium and high contrast variants).
 - `docs/design/lib/util.dart`: mapping of the two fonts onto the text theme.
-- `docs/design/lib/main.dart`: exported sample app. It is not used.
 
 ## Colors
 The primary color is `#415F91` (light scheme) with `#AAC7FF` as its dark scheme counterpart. The export does not record the seed color separately.
