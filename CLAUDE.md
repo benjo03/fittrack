@@ -41,7 +41,7 @@ Sources of truth: `docs/SYLABUS.md` (rules, never edit), `docs/SYLABUS_CHECKLIST
 - Admin endpoints use `[Authorize(Roles = AppRoles.Admin)]`. Role names in seed equal `AppRoles`.
 - The current user's id comes only from the token (`ICurrentUserService.UserId`), never from route or body. Users change only their own data; Admin may change others.
 - Register endpoints never accept a role. Login is a POST body. Logout invalidates the token on the server (token version claim).
-- Passwords hashed with ASP.NET `PasswordHasher` (PBKDF2), same format in HasData and runtime seeder. Codes and tokens from `RandomNumberGenerator`; reset codes stored hashed, with expiry.
+- Passwords hashed with PBKDF2 (`Rfc2898DeriveBytes.Pbkdf2`, SHA-256, at least 210000 iterations, random salt, constants in `AuthConstants`), stored in `PasswordHash` and `PasswordSalt`, compared with `CryptographicOperations.FixedTimeEquals`. No built-in `PasswordHasher`. Same format in HasData and runtime seeder. Codes and tokens from `RandomNumberGenerator`; reset codes stored hashed, with expiry.
 - Uploads: size limit, MIME type and magic-byte check, ownership check on upload and download. ChatHub checks conversation membership.
 - Dev-only endpoints and Swagger only under `IsDevelopment()`.
 

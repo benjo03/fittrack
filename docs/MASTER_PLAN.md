@@ -69,7 +69,7 @@ All FKs configured in EF configurations, `DeleteBehavior.Restrict` unless a casc
 
 | # | Table | Key fields |
 |---|---|---|
-| 1 | Users | Username (unique), Email (unique), PasswordHash, FirstName, LastName, PhoneNumber, RoleId, Gender, DateOfBirth, **HeightCm**, Bio, ProfileImagePath, TokenVersion, IsActive, CreatedAt |
+| 1 | Users | Username (unique), Email (unique), PasswordHash, PasswordSalt, FirstName, LastName, PhoneNumber, RoleId, Gender, DateOfBirth, **HeightCm**, Bio, ProfileImagePath, TokenVersion, IsActive, CreatedAt |
 | 2 | TrainerVerifications | TrainerId, Status (Pending/Verified/Rejected), SubmittedAt, ReviewedById, ReviewedAt, RejectionReason |
 | 3 | Plans | TrainerId, Name, Description, SplitTypeId, DurationWeeks, Price, ImagePath, IsTemplate, SourcePlanId (self FK, personal copy), IsPublished, IsDeleted, CreatedAt |
 | 4 | PlanWorkouts | PlanId, Name, Order |
@@ -145,8 +145,8 @@ Everything later steps rely on: compose, config, layering, full data model, auth
 
 **1.4 Authentication and authorization** (1 day)
 - Goal: secure login for all three roles.
-- Backend: `AppRoles` static class, `POST /auth/register/client`, `POST /auth/register/trainer` (creates TrainerVerification Pending; no role field accepted), `POST /auth/login` (body), `POST /auth/logout` (increments TokenVersion), `GET/PUT /users/me`, `PUT /users/me/password` (old password required), JWT with full validation and TokenVersion check in `OnTokenValidated` (also for SignalR `access_token`). PBKDF2 via `PasswordHasher`. Unverified trainers can log in but trainer-only actions return a clear business error.
-- DB: none.
+- Backend: `AppRoles` static class, `POST /auth/register/client`, `POST /auth/register/trainer` (creates TrainerVerification Pending; no role field accepted), `POST /auth/login` (body), `POST /auth/logout` (increments TokenVersion), `GET/PUT /users/me`, `PUT /users/me/password` (old password required), JWT with full validation and TokenVersion check in `OnTokenValidated` (also for SignalR `access_token`). PBKDF2 via `Rfc2898DeriveBytes.Pbkdf2` (SHA-256, at least 210000 iterations, random salt). Idempotent role seeder (roles only; 1.5 extends it). Unverified trainers can log in; the trainer-only guard comes in 3.1.
+- DB: migration adding `Users.PasswordSalt`.
 - Checklist: E, F (server validation, email/phone format), D
 - Done when: token works, logout makes the same token return 401, register ignores any role in the body.
 - Verify: curl/Swagger: login -> call `/users/me` -> logout -> same call returns 401; unit tests for password and token services.
@@ -167,7 +167,7 @@ Everything later steps rely on: compose, config, layering, full data model, auth
 
 **1.7 Flutter shared package and desktop shell** (1 day)
 - Goal: desktop admin can log in and log out against the real API.
-- Client: `fittrack_shared` (API client reading `String.fromEnvironment('API_BASE_URL')`, auth token storage, 401 -> logout and redirect, error parsing that shows server validation messages, paged list helper, validators, confirm dialog, disabled-with-reason button, dark theme with cyan `#00dbe9`, bundled Sora and Space Grotesk fonts). `fittrack_desktop`: login (Admin role only), navigation shell with Back and X, logout.
+- Client: `fittrack_shared` (API client reading `String.fromEnvironment('API_BASE_URL')`, auth token storage, 401 -> logout and redirect, error parsing that shows server validation messages, paged list helper, validators, confirm dialog, disabled-with-reason button, shared theme from `docs/DESIGN.md` with primary blue `#415F91`, bundled Poppins and Inter fonts). `fittrack_desktop`: login (Admin role only), navigation shell with Back and X, logout.
 - Checklist: B (dart-define), F, H (401), G
 - Done when: `flutter run -d windows --dart-define=API_BASE_URL=http://localhost:5000` logs in as `desktop`; non-admin login is refused with a clear message.
 - Verify: `flutter analyze` in both packages, manual run.
@@ -209,7 +209,7 @@ Everything later steps rely on: compose, config, layering, full data model, auth
 
 **3.1 Plans API** (0.5 day)
 - Goal: trainers create and maintain plans.
-- Backend: plan CRUD for verified trainers (owner only), nested workouts, exercises and sets (SetType, TargetReps, TargetRir, IsUnilateral), reorder, publish/unpublish, soft delete blocked while a ClientPlan is active. Catalog endpoint for clients: filter by split type, duration, price range; sort by rating, price, newest; paged; average rating in the DTO.
+- Backend: verified-trainer guard (moved here from 1.4: unverified or rejected trainers get a clear business error). Plan CRUD for verified trainers (owner only), nested workouts, exercises and sets (SetType, TargetReps, TargetRir, IsUnilateral), reorder, publish/unpublish, soft delete blocked while a ClientPlan is active. Catalog endpoint for clients: filter by split type, duration, price range; sort by rating, price, newest; paged; average rating in the DTO.
 - Checklist: D (N+1, paging), E (ownership), C, F
 - Done when: a full plan is created with one request and read back in order; another trainer gets 403.
 - Verify: tests for ownership and ordering, endpoint calls.

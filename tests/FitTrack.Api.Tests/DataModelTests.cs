@@ -170,6 +170,7 @@ public class DataModelTests
         Assert.NotNull(user.FindProperty(nameof(User.HeightCm)));
         Assert.NotNull(user.FindProperty(nameof(User.TokenVersion)));
         Assert.NotNull(user.FindProperty(nameof(User.PasswordHash)));
+        Assert.NotNull(user.FindProperty(nameof(User.PasswordSalt)));
         Assert.True(user.FindProperty(nameof(User.HeightCm))!.IsNullable);
         Assert.True(user.FindProperty(nameof(User.Gender))!.IsNullable);
         Assert.True(user.FindProperty(nameof(User.DateOfBirth))!.IsNullable);

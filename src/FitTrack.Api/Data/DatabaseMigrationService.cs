@@ -1,10 +1,11 @@
 using System.Data.Common;
 using FitTrack.Api.Constants;
+using FitTrack.Api.Data.Seeding;
 using Microsoft.EntityFrameworkCore;
 
 namespace FitTrack.Api.Data;
 
-// Applies pending migrations before the API starts serving requests. SQL Server can still be
+// Applies pending migrations and seeds the roles before the API starts serving requests. SQL Server can still be
 // starting when the container comes up, so connection failures are retried a limited number of times.
 public sealed class DatabaseMigrationService(
     IServiceScopeFactory scopeFactory,
@@ -19,6 +20,7 @@ public sealed class DatabaseMigrationService(
                 await using var scope = scopeFactory.CreateAsyncScope();
                 var context = scope.ServiceProvider.GetRequiredService<FitTrackDbContext>();
                 await context.Database.MigrateAsync(cancellationToken);
+                await RoleSeeder.SeedAsync(context, cancellationToken);
                 logger.LogInformation("Database migrations applied after {Attempt} attempt(s)", attempt);
                 return;
             }

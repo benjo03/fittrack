@@ -1,9 +1,11 @@
 using System.Collections.Concurrent;
 using FitTrack.Api.Constants;
+using FitTrack.Api.Data;
 using FitTrack.Api.Middleware;
 using FitTrack.Api.Options;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -74,6 +76,8 @@ internal sealed class TestApp : IAsyncDisposable
         builder.Logging.AddProvider(logs);
 
         builder.Services.AddFitTrackOptions(builder.Configuration);
+        var databaseName = Guid.NewGuid().ToString();
+        builder.Services.AddDbContext<FitTrackDbContext>(options => options.UseInMemoryDatabase(databaseName));
         builder.Services.AddFitTrackApi(builder.Environment);
         builder.Services.AddHealthChecks();
         configureServices?.Invoke(builder.Services);

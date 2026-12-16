@@ -1,6 +1,9 @@
+using System.Text.Json.Serialization;
 using FitTrack.Api.Constants;
+using FitTrack.Api.Services.Auth;
 using FitTrack.Api.Services.CurrentUser;
 using Microsoft.Extensions.Options;
+using Microsoft.OpenApi;
 using AspNetCorsOptions = Microsoft.AspNetCore.Cors.Infrastructure.CorsOptions;
 using FitTrackCorsOptions = FitTrack.Api.Options.CorsOptions;
 
@@ -9,6 +12,7 @@ namespace FitTrack.Api.Middleware;
 public static class ApiRegistration
 {
     private const string CorsPolicyName = "FitTrackCors";
+    private const string BearerSchemeName = "Bearer";
 
     public static IServiceCollection AddFitTrackApi(this IServiceCollection services, IHostEnvironment environment)
     {
@@ -23,6 +27,8 @@ public static class ApiRegistration
         services.AddMemoryCache();
         services.AddHttpContextAccessor();
         services.AddScoped<ICurrentUserService, CurrentUserService>();
+        services.AddFitTrackAuth();
+        AddControllersWithValidation(services);
 
         services.AddCors();
         services.AddOptions<AspNetCorsOptions>()
@@ -35,7 +41,7 @@ public static class ApiRegistration
         if (environment.IsDevelopment())
         {
             services.AddEndpointsApiExplorer();
-            services.AddSwaggerGen();
+            AddSwaggerWithBearer(services);
         }
 
         return services;
@@ -48,6 +54,8 @@ public static class ApiRegistration
         app.UseMiddleware<ExceptionHandlingMiddleware>();
         app.UseStatusCodePages();
         app.UseCors(CorsPolicyName);
+        app.UseAuthentication();
+        app.UseAuthorization();
 
         if (app.Environment.IsDevelopment())
         {
@@ -55,6 +63,36 @@ public static class ApiRegistration
             app.UseSwaggerUI();
         }
 
+        app.MapControllers();
+
         return app;
     }
+
+    private static void AddControllersWithValidation(IServiceCollection services) =>
+        services.AddControllers(options =>
+            {
+                // Required fields carry [Required] with a Bosnian message, so the English implicit one is off.
+                options.SuppressImplicitRequiredAttributeForNonNullableReferenceTypes = true;
+                options.ModelBindingMessageProvider.SetAttemptedValueIsInvalidAccessor((_, _) => ValidationMessages.InvalidValue);
+                options.ModelBindingMessageProvider.SetValueIsInvalidAccessor(_ => ValidationMessages.InvalidValue);
+            })
+            .AddApplicationPart(typeof(ApiRegistration).Assembly)
+            .AddJsonOptions(options =>
+                options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter(namingPolicy: null, allowIntegerValues: false)))
+            .ConfigureApiBehaviorOptions(options => options.InvalidModelStateResponseFactory = ValidationResponses.Create);
+
+    private static void AddSwaggerWithBearer(IServiceCollection services) =>
+        services.AddSwaggerGen(options =>
+        {
+            options.AddSecurityDefinition(BearerSchemeName, new OpenApiSecurityScheme
+            {
+                Type = SecuritySchemeType.Http,
+                Scheme = "bearer",
+                BearerFormat = "JWT",
+            });
+            options.AddSecurityRequirement(document => new OpenApiSecurityRequirement
+            {
+                [new OpenApiSecuritySchemeReference(BearerSchemeName, document)] = [],
+            });
+        });
 }

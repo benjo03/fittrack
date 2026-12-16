@@ -1,0 +1,22 @@
+using FitTrack.Api.Dtos.Users;
+using FitTrack.Api.Entities;
+using FitTrack.Api.Entities.Enums;
+
+namespace FitTrack.Api.Services.Users;
+
+public static class UserMappings
+{
+    public static UserResponse ToResponse(this User user, string role, TrainerVerificationStatus? verificationStatus) =>
+        new(
+            user.Username,
+            user.Email,
+            user.FirstName,
+            user.LastName,
+            user.PhoneNumber,
+            user.Gender,
+            user.DateOfBirth,
+            user.HeightCm,
+            user.Bio,
+            role,
+            verificationStatus);
+}

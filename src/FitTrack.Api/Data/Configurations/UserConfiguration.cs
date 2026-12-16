@@ -14,6 +14,7 @@ public sealed class UserConfiguration : IEntityTypeConfiguration<User>
         builder.Property(x => x.Username).IsRequired().HasMaxLength(FieldLengths.Username);
         builder.Property(x => x.Email).IsRequired().HasMaxLength(FieldLengths.Email);
         builder.Property(x => x.PasswordHash).IsRequired().HasMaxLength(FieldLengths.PasswordHash);
+        builder.Property(x => x.PasswordSalt).IsRequired().HasMaxLength(FieldLengths.PasswordSalt);
         builder.Property(x => x.FirstName).IsRequired().HasMaxLength(FieldLengths.PersonName);
         builder.Property(x => x.LastName).IsRequired().HasMaxLength(FieldLengths.PersonName);
         builder.Property(x => x.PhoneNumber).HasMaxLength(FieldLengths.PhoneNumber);

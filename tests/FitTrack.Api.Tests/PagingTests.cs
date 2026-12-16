@@ -106,7 +106,6 @@ public class PagingTests
 
     private static Task<TestApp> StartPagedAppAsync() =>
         TestApp.StartAsync(
-            app => app.MapControllers(),
             configureServices: services => services.AddControllers().AddApplicationPart(typeof(PagedEchoController).Assembly));
 
     private static async Task<JsonElement> GetPagedAsync(TestApp app, string query)

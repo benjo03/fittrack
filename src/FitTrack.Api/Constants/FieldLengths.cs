@@ -9,6 +9,7 @@ public static class FieldLengths
     public const int Bio = 1000;
     public const int FilePath = 500;
     public const int PasswordHash = 500;
+    public const int PasswordSalt = 100;
     public const int CodeHash = 500;
     public const int Name = 100;
     public const int Description = 2000;
