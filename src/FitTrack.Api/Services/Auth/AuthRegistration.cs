@@ -17,6 +17,8 @@ public static class AuthRegistration
         services.AddSingleton<ITokenService, TokenService>();
         services.AddScoped<ITokenStateService, TokenStateService>();
         services.AddScoped<IAuthService, AuthService>();
+        services.AddSingleton<PasswordResetLimiter>();
+        services.AddScoped<IPasswordResetService, PasswordResetService>();
         services.AddScoped<IUserService, UserService>();
 
         services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();

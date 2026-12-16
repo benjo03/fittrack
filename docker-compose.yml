@@ -68,6 +68,8 @@ services:
       context: .
       dockerfile: src/FitTrack.Worker/Dockerfile
     env_file: .env
+    # The Worker exits when it can no longer consume, and Docker starts it again.
+    restart: unless-stopped
     depends_on:
       rabbitmq:
         condition: service_healthy

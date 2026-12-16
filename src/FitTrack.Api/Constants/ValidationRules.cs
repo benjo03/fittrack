@@ -14,6 +14,8 @@ public static class ValidationRules
     public const string PasswordPattern = @"^(?=.*\p{L})(?=.*\d).{8,100}$";
     public const int PasswordMaxLength = 100;
 
+    public const string ResetCodePattern = "^[0-9]{6}$";
+
     public const int MinAgeYears = 13;
     public const int MaxAgeYears = 100;
     public const int MinHeightCm = 100;

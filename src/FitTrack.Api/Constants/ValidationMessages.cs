@@ -18,6 +18,9 @@ public static class ValidationMessages
     public const string EmailTaken = "E-mail je već registrovan.";
     public const string WrongCredentials = "Pogrešno korisničko ime ili lozinka.";
     public const string AccountDeactivated = "Korisnički račun je deaktiviran.";
+    public const string ResetCodeRequested = "Ako nalog s tim e-mailom postoji, poslali smo kod za promjenu lozinke.";
+    public const string ResetCodeFormat = "Kod mora imati 6 cifara.";
+    public const string InvalidResetCode = "Kod nije ispravan ili je istekao.";
     public const string WrongCurrentPassword = "Trenutna lozinka nije ispravna.";
     public const string InvalidValue = "Neispravna vrijednost.";
     public const string InvalidRequestBody = "Sadržaj zahtjeva nedostaje ili nije ispravan.";

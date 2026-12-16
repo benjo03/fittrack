@@ -8,7 +8,9 @@ namespace FitTrack.Api.Controllers;
 [ApiController]
 [Authorize]
 [Route("auth")]
-public sealed class AuthController(IAuthService authService) : ControllerBase
+public sealed class AuthController(
+    IAuthService authService,
+    IPasswordResetService passwordResetService) : ControllerBase
 {
     [AllowAnonymous]
     [HttpPost("register/client")]
@@ -24,6 +26,19 @@ public sealed class AuthController(IAuthService authService) : ControllerBase
     [HttpPost("login")]
     public async Task<ActionResult<AuthResponse>> Login(LoginRequest request, CancellationToken cancellationToken) =>
         await authService.LoginAsync(request, cancellationToken);
+
+    [AllowAnonymous]
+    [HttpPost("forgot-password")]
+    public async Task<ActionResult<ForgotPasswordResponse>> ForgotPassword(ForgotPasswordRequest request, CancellationToken cancellationToken) =>
+        await passwordResetService.RequestCodeAsync(request, cancellationToken);
+
+    [AllowAnonymous]
+    [HttpPost("reset-password")]
+    public async Task<IActionResult> ResetPassword(ResetPasswordRequest request, CancellationToken cancellationToken)
+    {
+        await passwordResetService.ResetAsync(request, cancellationToken);
+        return NoContent();
+    }
 
     [HttpPost("logout")]
     public async Task<IActionResult> Logout(CancellationToken cancellationToken)

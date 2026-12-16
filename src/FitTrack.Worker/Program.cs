@@ -1,5 +1,6 @@
 using FitTrack.Contracts.Options;
 using FitTrack.Worker;
+using FitTrack.Worker.Email;
 using FitTrack.Worker.Options;
 
 var builder = Host.CreateApplicationBuilder(args);
@@ -10,5 +11,10 @@ builder.Services.AddOptions<WorkerRetryOptions>().Bind(builder.Configuration).Va
 builder.Services.AddOptions<SmtpOptions>().Bind(builder.Configuration).ValidateDataAnnotations().ValidateOnStart();
 
 builder.Services.AddHostedService<WorkerHeartbeatService>();
+builder.Services.AddSingleton<IEmailSender, SmtpEmailSender>();
+builder.Services.AddSingleton<IRetryDelay, RetryDelay>();
+builder.Services.AddSingleton<EmailDeliveryHandler>();
+builder.Services.AddSingleton<ConsumerMonitor>();
+builder.Services.AddHostedService<EmailConsumerService>();
 
 await builder.Build().RunAsync();

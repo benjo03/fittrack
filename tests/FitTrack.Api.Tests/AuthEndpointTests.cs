@@ -324,7 +324,7 @@ public class AuthEndpointTests
     }
 
     [Fact]
-    public void Every_controller_requires_authorization_and_only_register_and_login_are_anonymous()
+    public void Every_controller_requires_authorization_and_only_entry_endpoints_are_anonymous()
     {
         var controllers = typeof(Program).Assembly.GetTypes()
             .Where(type => typeof(ControllerBase).IsAssignableFrom(type) && !type.IsAbstract)
@@ -340,6 +340,6 @@ public class AuthEndpointTests
             .Where(method => method.GetCustomAttribute<AllowAnonymousAttribute>() is not null)
             .Select(method => method.Name)
             .Order();
-        Assert.Equal(["Login", "RegisterClient", "RegisterTrainer"], anonymous);
+        Assert.Equal(["ForgotPassword", "Login", "RegisterClient", "RegisterTrainer", "ResetPassword"], anonymous);
     }
 }
