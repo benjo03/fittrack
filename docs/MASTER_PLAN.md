@@ -138,7 +138,7 @@ Everything later steps rely on: compose, config, layering, full data model, auth
 
 **1.3 API cross-cutting base** (0.5 day)
 - Goal: shared plumbing every feature uses.
-- Backend: custom exceptions + exception middleware returning ProblemDetails (no stack trace outside Development), validation error format (field -> messages), `PagedRequest`/`PagedResult<T>` with `PagingConstants.MaxPageSize = 100`, `ICurrentUserService` over `IHttpContextAccessor`, structured `ILogger<T>` logging with request id, CORS from `CORS_ALLOWED_ORIGINS`, Swagger only in Development, `IMemoryCache` registration, generic reference-data service base for simple lookups.
+- Backend: custom exceptions + exception middleware returning ProblemDetails (never a stack trace or internal detail in any environment, log only), validation error format (field -> messages), `PagedRequest`/`PagedResult<T>` with `PagingConstants.MaxPageSize = 100`, `ICurrentUserService` over `IHttpContextAccessor`, structured `ILogger<T>` logging with request id, CORS from `CORS_ALLOWED_ORIGINS`, Swagger only in Development, `IMemoryCache` registration.
 - Checklist: D
 - Done when: a request with `pageSize=1000` is capped at 100; an unknown route returns ProblemDetails; logs show method, path, status and duration.
 - Verify: `dotnet test` (paging and middleware unit tests), curl checks.
@@ -183,7 +183,7 @@ Everything later steps rely on: compose, config, layering, full data model, auth
 
 **2.1 Reference data CRUD** (0.5 day)
 - Goal: admin manages muscle groups, equipment types and split types.
-- Backend: paged and searchable CRUD endpoints (Admin only for writes), unique names, delete blocked when in use with a message naming the usage.
+- Backend: paged and searchable CRUD endpoints (Admin only for writes), unique names, delete blocked when in use with a message naming the usage. Also builds the generic reference-data service base for simple lookups (moved here from 1.3, approved by Benjamin because it has no consumer before this step) and uses `IMemoryCache` for the reference data.
 - Desktop: one reusable reference-data screen with search, add/edit dialog, delete with confirmation, disabled delete with reason.
 - Checklist: C (delete blocking), D, F, G (CRUD for all reference data, search parameter)
 - Done when: all three tables manageable; deleting a used muscle group shows why it is blocked.
