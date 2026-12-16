@@ -26,6 +26,7 @@ FitTrack spaja logiranje treninga, praćenje težine i kalorija s objašnjivom p
 
 - Docker Desktop
 - Flutter SDK (stabilna verzija) s podrškom za Windows desktop i Android
+- Za Windows build: Visual Studio s workloadom "Desktop development with C++" i uključen Windows Developer Mode (Settings > System > For developers)
 - Android emulator (AVD)
 
 ## Pokretanje backenda
