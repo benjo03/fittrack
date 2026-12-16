@@ -84,6 +84,49 @@ public class AuthEndpointTests
         Assert.Equal(HttpStatusCode.OK, login.StatusCode);
     }
 
+    [Fact]
+    public async Task Login_fields_have_maximum_lengths()
+    {
+        await using var app = await AuthTestHost.StartAsync();
+        var tooLongName = new string('a', ValidationRules.UsernameMaxLength + 1);
+        var tooLongPassword = new string('a', ValidationRules.PasswordMaxLength + 1);
+
+        using var response = await app.LoginAsync(tooLongName, tooLongPassword);
+        var errors = (await response.ReadJsonAsync()).GetProperty("errors");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(ValidationMessages.UsernameTooLong, errors.GetProperty("username")[0].GetString());
+        Assert.Equal(ValidationMessages.PasswordTooLong, errors.GetProperty("password")[0].GetString());
+    }
+
+    [Fact]
+    public async Task Current_password_has_a_maximum_length()
+    {
+        await using var app = await AuthTestHost.StartAsync();
+        var token = await app.RegisterAsync("amar");
+        var tooLong = new string('a', ValidationRules.PasswordMaxLength + 1);
+
+        using var response = await app.SendAsync(HttpMethod.Put, "/users/me/password", token,
+            new { currentPassword = tooLong, newPassword = "Another123", confirmPassword = "Another123" });
+        var errors = (await response.ReadJsonAsync()).GetProperty("errors");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(ValidationMessages.PasswordTooLong, errors.GetProperty("currentPassword")[0].GetString());
+    }
+
+    [Fact]
+    public async Task A_message_shared_by_two_attributes_is_reported_once()
+    {
+        await using var app = await AuthTestHost.StartAsync();
+        var body = AuthTestHost.Registration("amar");
+        body["username"] = "!";
+
+        using var response = await app.Client.PostAsJsonAsync("/auth/register/client", body);
+        var messages = (await response.ReadJsonAsync()).GetProperty("errors").GetProperty("username");
+
+        Assert.Equal(ValidationMessages.Username, Assert.Single(messages.EnumerateArray()).GetString());
+    }
+
     [Theory]
     [InlineData("amar", "Wrong1234")]
     [InlineData("nobody", "Secret123")]
@@ -173,6 +216,8 @@ public class AuthEndpointTests
         {
             using var response = await app.SendAsync(HttpMethod.Get, "/users/me", token);
             Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+            var challenge = Assert.Single(response.Headers.WwwAuthenticate);
+            Assert.DoesNotContain("error_description", challenge.Parameter ?? string.Empty);
         }
     }
 

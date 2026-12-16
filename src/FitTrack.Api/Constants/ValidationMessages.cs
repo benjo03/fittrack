@@ -7,6 +7,8 @@ public static class ValidationMessages
     public const string Email = "Unesite e-mail u formatu ime@domena.com.";
     public const string Phone = "Telefon mora imati 6-15 cifara, npr. +38761123456.";
     public const string Password = "Lozinka mora imati 8-100 znakova, najmanje jedno slovo i jednu cifru.";
+    public const string UsernameTooLong = "Korisničko ime može imati najviše 50 znakova.";
+    public const string PasswordTooLong = "Lozinka može imati najviše 100 znakova.";
     public const string PasswordsDoNotMatch = "Lozinke se ne podudaraju.";
     public const string PersonName = "Najviše 100 znakova.";
     public const string Bio = "Najviše 1000 znakova.";

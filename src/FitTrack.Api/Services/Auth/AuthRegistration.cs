@@ -30,6 +30,8 @@ public static class AuthRegistration
     private static void Configure(JwtBearerOptions bearer, JwtOptions jwt)
     {
         bearer.MapInboundClaims = false;
+        // Otherwise a 401 describes what was wrong with the token in the WWW-Authenticate header.
+        bearer.IncludeErrorDetails = false;
         bearer.TokenValidationParameters = new TokenValidationParameters
         {
             ValidateIssuerSigningKey = true,

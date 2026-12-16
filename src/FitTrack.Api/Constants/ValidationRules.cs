@@ -3,6 +3,7 @@ namespace FitTrack.Api.Constants;
 public static class ValidationRules
 {
     public const int UsernameMinLength = 3;
+    public const int UsernameMaxLength = FieldLengths.Username;
     public const string UsernamePattern = @"^[\p{L}\p{Nd}._-]+$";
     public const string EmailPattern = @"^[^@\s]+@[^@\s]+\.[^@\s]+$";
 
@@ -11,6 +12,7 @@ public static class ValidationRules
 
     // Applies to new passwords only, never to the login request.
     public const string PasswordPattern = @"^(?=.*\p{L})(?=.*\d).{8,100}$";
+    public const int PasswordMaxLength = 100;
 
     public const int MinAgeYears = 13;
     public const int MaxAgeYears = 100;

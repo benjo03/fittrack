@@ -6,6 +6,7 @@ namespace FitTrack.Api.Dtos.Users;
 public sealed class ChangePasswordRequest
 {
     [Required(ErrorMessage = ValidationMessages.Required)]
+    [StringLength(ValidationRules.PasswordMaxLength, ErrorMessage = ValidationMessages.PasswordTooLong)]
     public string CurrentPassword { get; init; } = string.Empty;
 
     [Required(ErrorMessage = ValidationMessages.Required)]

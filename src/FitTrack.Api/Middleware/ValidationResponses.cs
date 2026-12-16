@@ -23,6 +23,8 @@ public static class ValidationResponses
                 entry => FieldName(entry.Key),
                 entry => entry.Value!.Errors
                     .Select(error => entry.Key.Length == 0 ? ValidationMessages.InvalidRequestBody : error.ErrorMessage)
+                    // Two attributes of one field can share a message.
+                    .Distinct()
                     .ToArray());
 
         var problem = new ValidationProblemDetails(errors)
