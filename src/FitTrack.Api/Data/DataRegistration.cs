@@ -1,3 +1,4 @@
+using FitTrack.Api.Data.Seeding;
 using FitTrack.Api.Options;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -10,6 +11,7 @@ public static class DataRegistration
     {
         services.AddDbContext<FitTrackDbContext>((serviceProvider, options) =>
             options.UseSqlServer(serviceProvider.GetRequiredService<IOptions<DatabaseOptions>>().Value.ConnectionString));
+        services.AddScoped<DatabaseSeeder>();
         services.AddHostedService<DatabaseMigrationService>();
         return services;
     }

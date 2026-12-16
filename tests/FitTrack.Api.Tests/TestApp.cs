@@ -6,6 +6,7 @@ using FitTrack.Api.Options;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -77,7 +78,10 @@ internal sealed class TestApp : IAsyncDisposable
 
         builder.Services.AddFitTrackOptions(builder.Configuration);
         var databaseName = Guid.NewGuid().ToString();
-        builder.Services.AddDbContext<FitTrackDbContext>(options => options.UseInMemoryDatabase(databaseName));
+        // The in-memory provider has no transactions and by default throws when one is started.
+        builder.Services.AddDbContext<FitTrackDbContext>(options => options
+            .UseInMemoryDatabase(databaseName)
+            .ConfigureWarnings(warnings => warnings.Ignore(InMemoryEventId.TransactionIgnoredWarning)));
         builder.Services.AddFitTrackApi(builder.Environment);
         builder.Services.AddHealthChecks();
         configureServices?.Invoke(builder.Services);

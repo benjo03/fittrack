@@ -105,15 +105,21 @@ Rezultat: `apps/fittrack_mobile/build/app/outputs/flutter-apk/app-release.apk`
 
 ## Kredencijali za testiranje
 
-| Kontekst | Korisničko ime | Lozinka | Uloga |
-|---|---|---|---|
-| Desktop verzija | desktop | test | Admin |
-| Mobilna verzija | mobile | test | Klijent |
-| Administrator | admin | test | Admin |
-| Trener (verifikovan) | trainer | test | Trener |
-| Klijent | client | test | Klijent |
+| Kontekst | Korisničko ime | Lozinka | Uloga | Namjena |
+|---|---|---|---|---|
+| Desktop verzija | desktop | test | Admin | Prijava na desktop aplikaciju |
+| Mobilna verzija | mobile | test | Klijent | Prijava na mobilnu aplikaciju |
+| Administrator | admin | test | Admin | Administracija |
+| Trener (verifikovan) | trainer | test | Trener | Glavni trener za demonstraciju |
+| Trener (verifikovan) | trainer2 | test | Trener | Drugi trener u katalogu |
+| Trener (na čekanju) | trainer_pending | test | Trener | Verifikacija trenera |
+| Trener (odbijen) | trainer_rejected | test | Trener | Odbijena verifikacija s razlogom |
+| Klijent | client | test | Klijent | Glavni klijent za demonstraciju |
+| Klijent | client2 | test | Klijent | Drugi klijent |
+| Klijent | client3 | test | Klijent | Treći klijent |
+| Deaktiviran klijent | client4 | test | Klijent | Deaktiviran račun, prijava je odbijena |
 
-TODO: dopuniti tabelu kada seed bude gotov (dodatni treneri na čekanju verifikacije, klijenti s historijom treninga).
+Svi test podaci se upisuju automatski pri pokretanju API-ja.
 
 ## Plaćanje (Stripe sandbox)
 

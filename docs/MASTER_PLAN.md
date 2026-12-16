@@ -155,7 +155,7 @@ Everything later steps rely on: compose, config, layering, full data model, auth
 - Goal: test data for every role from the first run.
 - Backend: idempotent runtime seeder (single hashing format), roles, users `desktop`, `admin` (Admin), `mobile`, `client` (Client), `trainer` (Trainer, Verified), extra trainers (Pending, Rejected) and clients, reference data, 40+ exercises with images copied from `SeedData/Images` into the uploads volume. Feature steps extend the seed with their own data.
 - Checklist: C (seed consistent, enough records, images), E (credentials table)
-- Done when: fresh volume -> all README accounts log in with `test`.
+- Done when: fresh volume -> all README accounts log in with `test`, except `client4`, which is seeded deactivated to demonstrate user management and is refused.
 - Verify: login for each README account; `SELECT COUNT(*)` per table.
 
 **1.6 Worker, RabbitMQ and password reset** (0.5 day)
