@@ -67,3 +67,5 @@ Sources of truth: `docs/SYLABUS.md` (rules, never edit), `docs/SYLABUS_CHECKLIST
 - Stack: `docker compose up -d --build`, logs: `docker compose logs -f api worker`
 - Migration: `dotnet ef migrations add <Name> -p src/FitTrack.Api -o Data/Migrations`
 - Flutter: `flutter analyze` in `apps/fittrack_desktop` and `apps/fittrack_mobile`
+
+@docs/DESIGN.md
