@@ -5,7 +5,7 @@ import 'app.dart';
 
 void main() {
   if (ApiClient.configuredBaseUrl.isEmpty) {
-    runApp(const MissingConfigurationApp());
+    runApp(const MissingConfigurationApp(themeMode: ThemeMode.light));
     return;
   }
 

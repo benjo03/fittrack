@@ -39,6 +39,7 @@ class UndeletableTokenStorage extends MemoryTokenStorage {
 
 Map<String, dynamic> userJson(String role) => {
   'username': 'u',
+  'email': 'u@fittrack.test',
   'firstName': 'Ime',
   'lastName': 'Prezime',
   'role': role,
@@ -98,6 +99,20 @@ void main() {
     expect(storage.token, isNull);
     expect(client.token, isNull);
     expect(paths, ['/auth/login']);
+  });
+
+  test('spaces around the username are not sent', () async {
+    String? sent;
+    final (session, _) = sessionWith(MemoryTokenStorage(), (request) async {
+      sent =
+          (jsonDecode(request.body) as Map<String, dynamic>)['username']
+              as String;
+      return loginAs(AppRoles.admin);
+    });
+
+    await session.login('  u  ', ' p ');
+
+    expect(sent, 'u');
   });
 
   test('a stored token restores the session', () async {
@@ -251,5 +266,42 @@ void main() {
     expect(storage.token, isNull);
     expect(client.token, isNull);
     expect(session.takeNotice(), SessionController.logoutUnconfirmedMessage);
+  });
+
+  test('a registration signs in and stores the token', () async {
+    final storage = MemoryTokenStorage();
+    final (session, client) = sessionWith(
+      storage,
+      (_) async => loginAs(AppRoles.admin),
+    );
+
+    await session.register(
+      () async => AuthResponse.fromJson({
+        'token': 'created',
+        'user': userJson(AppRoles.admin),
+      }),
+    );
+
+    expect(session.status, SessionStatus.signedIn);
+    expect(storage.token, 'created');
+    expect(client.token, 'created');
+    expect(session.takeNotice(), 'Nalog je kreiran. Dobro došli, Ime.');
+  });
+
+  test('refreshing replaces the signed in user', () async {
+    var firstName = 'Ime';
+    final (session, _) = sessionWith(
+      MemoryTokenStorage('saved'),
+      (_) async => http.Response(
+        jsonEncode({...userJson(AppRoles.admin), 'firstName': firstName}),
+        200,
+      ),
+    );
+    await session.restore();
+
+    firstName = 'Novo';
+    await session.refreshUser();
+
+    expect(session.user?.firstName, 'Novo');
   });
 }

@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../api/api_client.dart';
 import '../api/api_exception.dart';
+import '../models/auth_response.dart';
 import '../models/user.dart';
 import 'auth_service.dart';
 import 'token_storage.dart';
@@ -77,7 +78,7 @@ class SessionController extends ChangeNotifier {
     try {
       final user = await _authService.currentUser();
       if (_allowedRoles.contains(user.role)) {
-        _signIn(user);
+        _signIn(user, 'Dobro došli, ${user.firstName}.');
       } else {
         _client.token = null;
         await _clearStorage();
@@ -95,8 +96,30 @@ class SessionController extends ChangeNotifier {
 
   /// Throws [ApiException] when the credentials or the role are refused.
   Future<void> login(String username, String password) async {
-    final response = await _authService.login(username, password);
+    final response = await _authService.login(username.trim(), password);
+    await _adopt(response, 'Dobro došli, ${response.user.firstName}.');
+  }
 
+  /// Signs in with the account that [send] creates. Throws [ApiException].
+  Future<void> register(Future<AuthResponse> Function() send) async {
+    final response = await send();
+    await _adopt(
+      response,
+      'Nalog je kreiran. Dobro došli, ${response.user.firstName}.',
+    );
+  }
+
+  /// Reads the signed in user again. Throws [ApiException].
+  Future<void> refreshUser() async {
+    final user = await _authService.currentUser();
+    if (_status != SessionStatus.signedIn) {
+      return;
+    }
+    _user = user;
+    notifyListeners();
+  }
+
+  Future<void> _adopt(AuthResponse response, String notice) async {
     // The token is dropped without calling logout, which would also end the
     // user's sessions on other devices.
     if (!_allowedRoles.contains(response.user.role)) {
@@ -110,7 +133,7 @@ class SessionController extends ChangeNotifier {
       throw const ApiException(storageFailedMessage);
     }
     _client.token = response.token;
-    _signIn(response.user);
+    _signIn(response.user, notice);
   }
 
   Future<void> logout() async {
@@ -149,10 +172,10 @@ class SessionController extends ChangeNotifier {
     }
   }
 
-  void _signIn(User user) {
+  void _signIn(User user, String notice) {
     _user = user;
     _status = SessionStatus.signedIn;
-    _notice = 'Dobro došli, ${user.firstName}.';
+    _notice = notice;
     notifyListeners();
   }
 

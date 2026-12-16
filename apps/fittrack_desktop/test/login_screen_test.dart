@@ -9,8 +9,13 @@ class FakeAuthService implements AuthService {
   final String role;
   ApiException? failure;
 
-  User get _user =>
-      User(username: 'u', firstName: 'Ime', lastName: 'Prezime', role: role);
+  User get _user => User(
+    username: 'u',
+    email: 'u@fittrack.test',
+    firstName: 'Ime',
+    lastName: 'Prezime',
+    role: role,
+  );
 
   @override
   Future<AuthResponse> login(String username, String password) async {

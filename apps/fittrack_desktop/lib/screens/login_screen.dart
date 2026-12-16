@@ -10,16 +10,11 @@ class LoginScreen extends StatefulWidget {
   State<LoginScreen> createState() => _LoginScreenState();
 }
 
-class _LoginScreenState extends State<LoginScreen> {
+class _LoginScreenState extends State<LoginScreen> with ServerForm {
   static const _formWidth = 360.0;
 
-  final _formKey = GlobalKey<FormState>();
   final _username = TextEditingController();
   final _password = TextEditingController();
-
-  bool _isSending = false;
-  String? _error;
-  Map<String, List<String>> _fieldErrors = const {};
 
   @override
   void dispose() {
@@ -28,51 +23,14 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-  Future<void> _submit() async {
-    if (_isSending) {
-      return;
-    }
-    final hadFieldErrors = _fieldErrors.isNotEmpty;
-    setState(() {
-      _error = null;
-      _fieldErrors = const {};
-    });
-    // A field keeps its forced server error until it is rebuilt, and would
-    // fail validation until then.
-    if (hadFieldErrors) {
-      await WidgetsBinding.instance.endOfFrame;
-      if (!mounted || _isSending) {
-        return;
-      }
-    }
-    if (!_formKey.currentState!.validate()) {
-      return;
-    }
-
-    setState(() => _isSending = true);
-    try {
-      await widget.session.login(_username.text, _password.text);
-    } on ApiException catch (error) {
-      if (mounted) {
-        setState(() {
-          _fieldErrors = error.fieldErrors;
-          final isShownUnderField =
-              error.fieldErrors.containsKey('username') ||
-              error.fieldErrors.containsKey('password');
-          _error = isShownUnderField ? null : error.message;
-        });
-      }
-    } finally {
-      if (mounted) {
-        setState(() => _isSending = false);
-      }
-    }
-  }
+  Future<void> _submit() => submitForm(const {
+    'username',
+    'password',
+  }, () => widget.session.login(_username.text, _password.text));
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final error = _error;
 
     return Scaffold(
       body: Center(
@@ -81,7 +39,7 @@ class _LoginScreenState extends State<LoginScreen> {
           child: SizedBox(
             width: _formWidth,
             child: Form(
-              key: _formKey,
+              key: formKey,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -104,7 +62,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       labelText: 'Korisničko ime',
                     ),
                     validator: Validators.username,
-                    forceErrorText: _fieldErrors['username']?.join(' '),
+                    forceErrorText: serverError('username'),
                     textInputAction: TextInputAction.next,
                   ),
                   const SizedBox(height: 16),
@@ -113,28 +71,16 @@ class _LoginScreenState extends State<LoginScreen> {
                     obscureText: true,
                     decoration: const InputDecoration(labelText: 'Lozinka'),
                     validator: Validators.loginPassword,
-                    forceErrorText: _fieldErrors['password']?.join(' '),
+                    forceErrorText: serverError('password'),
                     onFieldSubmitted: (_) => _submit(),
                   ),
-                  if (error != null) ...[
-                    const SizedBox(height: 16),
-                    Text(
-                      error,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: theme.colorScheme.error,
-                      ),
-                    ),
-                  ],
                   const SizedBox(height: 24),
-                  DisabledWithReasonButton(
+                  SubmitButton(
+                    label: 'Prijavi se',
                     onPressed: _submit,
-                    disabledReason: _isSending ? 'Prijava je u toku.' : null,
-                    child: _isSending
-                        ? const SizedBox.square(
-                            dimension: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Text('Prijavi se'),
+                    isSending: isSending,
+                    sendingReason: 'Prijava je u toku.',
+                    error: formError,
                   ),
                 ],
               ),

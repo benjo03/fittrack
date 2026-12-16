@@ -87,27 +87,3 @@ class _FitTrackDesktopAppState extends State<FitTrackDesktopApp> {
     );
   }
 }
-
-/// Shown instead of the application when it was started without the API address.
-class MissingConfigurationApp extends StatelessWidget {
-  const MissingConfigurationApp({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'FitTrack',
-      theme: AppTheme.light(),
-      locale: AppLocalization.locale,
-      supportedLocales: AppLocalization.supportedLocales,
-      localizationsDelegates: AppLocalization.delegates,
-      home: const Scaffold(
-        body: Center(
-          child: Text(
-            'Adresa API-ja nije podešena. Pokrenite aplikaciju s parametrom '
-            '--dart-define=API_BASE_URL=<adresa>.',
-          ),
-        ),
-      ),
-    );
-  }
-}
