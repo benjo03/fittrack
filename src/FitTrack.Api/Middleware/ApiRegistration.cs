@@ -3,6 +3,7 @@ using FitTrack.Api.Constants;
 using FitTrack.Api.Services.Auth;
 using FitTrack.Api.Services.CurrentUser;
 using FitTrack.Api.Services.Messaging;
+using FitTrack.Api.Services.Recommender;
 using Microsoft.Extensions.Options;
 using Microsoft.OpenApi;
 using AspNetCorsOptions = Microsoft.AspNetCore.Cors.Infrastructure.CorsOptions;
@@ -30,6 +31,7 @@ public static class ApiRegistration
         services.AddScoped<ICurrentUserService, CurrentUserService>();
         services.AddFitTrackAuth();
         services.AddFitTrackMessaging();
+        services.AddFitTrackRecommender();
         AddControllersWithValidation(services);
 
         services.AddCors();
