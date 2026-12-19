@@ -37,6 +37,7 @@ public sealed class ExceptionHandlingMiddleware(RequestDelegate next, ILogger<Ex
             ForbiddenException => StatusCodes.Status403Forbidden,
             BusinessException => StatusCodes.Status400BadRequest,
             ConflictException => StatusCodes.Status409Conflict,
+            BadHttpRequestException badRequest => badRequest.StatusCode,
             _ => StatusCodes.Status500InternalServerError,
         };
 
@@ -53,6 +54,16 @@ public sealed class ExceptionHandlingMiddleware(RequestDelegate next, ILogger<Ex
                 context.Request.Path,
                 statusCode,
                 appException.Message);
+        }
+        else if (exception is BadHttpRequestException)
+        {
+            // The server itself refused the request, for example a body above the size limit. Not a fault of the API.
+            logger.LogInformation(
+                "Request {Method} {Path} rejected by the server with {StatusCode}: {Message}",
+                context.Request.Method,
+                context.Request.Path,
+                statusCode,
+                exception.Message);
         }
         else
         {

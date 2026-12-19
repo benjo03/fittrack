@@ -1,6 +1,7 @@
 import 'package:fittrack_shared/fittrack_shared.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'exercises_screen.dart';
 import 'home_screen.dart';
 import 'reference_data_labels.dart';
 import 'reference_data_screen.dart';
@@ -23,6 +24,31 @@ class _HomeShellState extends State<HomeShell> {
   bool _isLoggingOut = false;
   int _selected = 0;
 
+  late final _muscleGroups = ReferenceDataService(
+    widget.client,
+    ReferenceDataLabels.muscleGroups.path,
+  );
+  late final _equipmentTypes = ReferenceDataService(
+    widget.client,
+    ReferenceDataLabels.equipmentTypes.path,
+  );
+  late final _splitTypes = ReferenceDataService(
+    widget.client,
+    ReferenceDataLabels.splitTypes.path,
+  );
+
+  // One service for all exercise screens, so loaded images are cached once.
+  late final _exercises = ExerciseService(widget.client);
+
+  Widget _exercisesScreen({int? muscleGroupId, int? equipmentTypeId}) =>
+      ExercisesScreen(
+        service: _exercises,
+        muscleGroups: _muscleGroups,
+        equipmentTypes: _equipmentTypes,
+        initialMuscleGroupId: muscleGroupId,
+        initialEquipmentTypeId: equipmentTypeId,
+      );
+
   late final List<_Destination> _destinations = [
     _Destination(
       title: 'Početna',
@@ -30,35 +56,34 @@ class _HomeShellState extends State<HomeShell> {
       build: () => const HomeScreen(),
     ),
     _Destination(
+      title: 'Vježbe',
+      icon: Icons.sports_gymnastics_outlined,
+      build: _exercisesScreen,
+    ),
+    _Destination(
       title: ReferenceDataLabels.muscleGroups.title,
       icon: Icons.accessibility_new_outlined,
       build: () => ReferenceDataScreen(
-        service: ReferenceDataService(
-          widget.client,
-          ReferenceDataLabels.muscleGroups.path,
-        ),
+        service: _muscleGroups,
         labels: ReferenceDataLabels.muscleGroups,
+        usageScreenBuilder: (item) => _exercisesScreen(muscleGroupId: item.id),
       ),
     ),
     _Destination(
       title: ReferenceDataLabels.equipmentTypes.title,
       icon: Icons.fitness_center_outlined,
       build: () => ReferenceDataScreen(
-        service: ReferenceDataService(
-          widget.client,
-          ReferenceDataLabels.equipmentTypes.path,
-        ),
+        service: _equipmentTypes,
         labels: ReferenceDataLabels.equipmentTypes,
+        usageScreenBuilder: (item) =>
+            _exercisesScreen(equipmentTypeId: item.id),
       ),
     ),
     _Destination(
       title: ReferenceDataLabels.splitTypes.title,
       icon: Icons.view_week_outlined,
       build: () => ReferenceDataScreen(
-        service: ReferenceDataService(
-          widget.client,
-          ReferenceDataLabels.splitTypes.path,
-        ),
+        service: _splitTypes,
         labels: ReferenceDataLabels.splitTypes,
       ),
     ),

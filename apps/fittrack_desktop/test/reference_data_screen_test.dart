@@ -242,4 +242,42 @@ void main() {
 
     expect(find.text('Mišićna grupa se ne može obrisati.'), findsOneWidget);
   });
+
+  testWidgets('the usage count opens the page of the records that use it', (
+    tester,
+  ) async {
+    final service = FakeReferenceService();
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    ReferenceItem? opened;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        locale: AppLocalization.locale,
+        supportedLocales: AppLocalization.supportedLocales,
+        localizationsDelegates: AppLocalization.delegates,
+        home: ReferenceDataScreen(
+          service: service,
+          labels: ReferenceDataLabels.muscleGroups,
+          usageScreenBuilder: (item) {
+            opened = item;
+            return const Scaffold(body: Text('Vježbe te grupe'));
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // An item that nothing uses has no link.
+    await tester.tap(find.text('Broj vježbi: 0'));
+    await tester.pumpAndSettle();
+    expect(opened, isNull);
+
+    await tester.tap(find.text('Broj vježbi: 3'));
+    await tester.pumpAndSettle();
+
+    expect(opened?.name, 'Leđa');
+    expect(find.text('Vježbe te grupe'), findsOneWidget);
+  });
 }

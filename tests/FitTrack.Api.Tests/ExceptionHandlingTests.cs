@@ -26,6 +26,7 @@ public class ExceptionHandlingTests
         app.MapGet("/throw/conflict-fields", () => Throw(new ConflictException(
             "Korisnik već postoji.",
             new Dictionary<string, string[]> { ["Username"] = ["Korisničko ime je zauzeto."] })));
+        app.MapGet("/throw/too-large", () => Throw(new BadHttpRequestException("Request body too large.", StatusCodes.Status413PayloadTooLarge)));
         app.MapGet("/throw/unexpected", () => Throw(new InvalidOperationException(InternalSecret)));
     }
 
@@ -122,5 +123,18 @@ public class ExceptionHandlingTests
         Assert.Equal(ProblemJson, response.Content.Headers.ContentType?.MediaType);
         Assert.Equal(ErrorMessages.NotFound, body.GetProperty("title").GetString());
         Assert.False(string.IsNullOrEmpty(body.GetProperty("traceId").GetString()));
+    }
+
+    [Fact]
+    public async Task A_request_refused_by_the_server_keeps_its_status_and_leaks_nothing()
+    {
+        await using var app = await TestApp.StartAsync(MapThrowingEndpoints);
+
+        var (response, body) = await GetProblemAsync(app, "/throw/too-large");
+
+        Assert.Equal(413, (int)response.StatusCode);
+        Assert.Equal(ErrorMessages.PayloadTooLarge, body.GetProperty("title").GetString());
+        Assert.False(body.TryGetProperty("detail", out _));
+        Assert.DoesNotContain(app.Logs.Entries, entry => entry.Level >= LogLevel.Error);
     }
 }

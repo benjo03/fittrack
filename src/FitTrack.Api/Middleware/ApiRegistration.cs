@@ -2,6 +2,7 @@ using System.Text.Json.Serialization;
 using FitTrack.Api.Constants;
 using FitTrack.Api.Services.Auth;
 using FitTrack.Api.Services.CurrentUser;
+using FitTrack.Api.Services.Exercises;
 using FitTrack.Api.Services.Messaging;
 using FitTrack.Api.Services.Recommender;
 using FitTrack.Api.Services.ReferenceData;
@@ -34,6 +35,7 @@ public static class ApiRegistration
         services.AddFitTrackMessaging();
         services.AddFitTrackRecommender();
         services.AddFitTrackReferenceData();
+        services.AddFitTrackExercises();
         AddControllersWithValidation(services);
 
         services.AddCors();

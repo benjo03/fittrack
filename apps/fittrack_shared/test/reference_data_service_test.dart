@@ -143,4 +143,24 @@ void main() {
       );
     });
   });
+
+  test('listAll reads the unpaged options for dropdowns', () async {
+    final service = serviceAnswering(
+      http.Response.bytes(
+        utf8.encode(
+          jsonEncode([
+            {'id': 1, 'name': 'Noge'},
+            {'id': 2, 'name': 'Leđa'},
+          ]),
+        ),
+        200,
+      ),
+    );
+
+    final options = await service.listAll();
+
+    expect(requests.single.url.path, '/muscle-groups/all');
+    expect(options.map((option) => option.name), ['Noge', 'Leđa']);
+    expect(options.first.id, 1);
+  });
 }

@@ -8,6 +8,7 @@ public static class ErrorMessages
     public const string Forbidden = "Nemate pravo na ovu radnju.";
     public const string NotFound = "Traženi resurs nije pronađen.";
     public const string Conflict = "Zahtjev je u sukobu s trenutnim stanjem.";
+    public const string PayloadTooLarge = "Zahtjev je prevelik.";
     public const string Unexpected = "Došlo je do neočekivane greške. Pokušajte ponovo kasnije.";
 
     public static string ForStatus(int statusCode) => statusCode switch
@@ -17,6 +18,7 @@ public static class ErrorMessages
         StatusCodes.Status403Forbidden => Forbidden,
         StatusCodes.Status404NotFound => NotFound,
         StatusCodes.Status409Conflict => Conflict,
+        StatusCodes.Status413PayloadTooLarge => PayloadTooLarge,
         _ => Unexpected,
     };
 }

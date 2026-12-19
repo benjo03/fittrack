@@ -12,10 +12,15 @@ class ReferenceDataScreen extends StatefulWidget {
     super.key,
     required this.service,
     required this.labels,
+    this.usageScreenBuilder,
   });
 
   final ReferenceDataService service;
   final ReferenceDataLabels labels;
+
+  /// Builds the page that lists the records using an item. Without it the
+  /// usage count is plain text.
+  final Widget Function(ReferenceItem item)? usageScreenBuilder;
 
   @override
   State<ReferenceDataScreen> createState() => _ReferenceDataScreenState();
@@ -278,7 +283,7 @@ class _ReferenceDataScreenState extends State<ReferenceDataScreen> {
 
     return ListTile(
       title: Text(item.name),
-      subtitle: Text('${labels.usageColumn}: ${item.usageCount}'),
+      subtitle: _buildUsage(item),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -293,6 +298,33 @@ class _ReferenceDataScreenState extends State<ReferenceDataScreen> {
             onPressed: deleteReason == null ? () => _delete(item) : null,
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildUsage(ReferenceItem item) {
+    final text = '${widget.labels.usageColumn}: ${item.usageCount}';
+    final builder = widget.usageScreenBuilder;
+    if (builder == null || !item.isInUse) {
+      return Text(text);
+    }
+
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Tooltip(
+        message: 'Prikaži vježbe koje koriste „${item.name}”.',
+        child: InkWell(
+          onTap: () =>
+              Navigator.of(context)
+                  .push<void>(MaterialPageRoute(builder: (_) => builder(item))),
+          child: Text(
+            text,
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.primary,
+              decoration: TextDecoration.underline,
+            ),
+          ),
+        ),
       ),
     );
   }

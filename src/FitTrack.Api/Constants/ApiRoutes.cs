@@ -7,4 +7,5 @@ public static class ApiRoutes
     public const string MuscleGroups = "/muscle-groups";
     public const string EquipmentTypes = "/equipment-types";
     public const string SplitTypes = "/split-types";
+    public const string Exercises = "/exercises";
 }

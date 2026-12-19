@@ -16,6 +16,8 @@ public sealed class ExerciseConfiguration : IEntityTypeConfiguration<Exercise>
         builder.Property(x => x.ImagePath).HasMaxLength(FieldLengths.FilePath);
         builder.HasOne(x => x.MuscleGroup).WithMany().HasForeignKey(x => x.MuscleGroupId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne(x => x.EquipmentType).WithMany().HasForeignKey(x => x.EquipmentTypeId).OnDelete(DeleteBehavior.Restrict);
+        // Catalog names are unique among the exercises that are not deleted. Custom exercises may repeat a name.
+        builder.HasIndex(x => x.Name).IsUnique().HasFilter("[IsCustom] = 0 AND [IsDeleted] = 0");
         builder.HasOne(x => x.CreatedBy).WithMany().HasForeignKey(x => x.CreatedById).OnDelete(DeleteBehavior.Restrict);
     }
 }

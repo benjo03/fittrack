@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
+import 'package:http_parser/http_parser.dart';
 
 import 'api_exception.dart';
 
@@ -30,38 +32,84 @@ class ApiClient {
   void Function()? onUnauthorized;
 
   Future<Map<String, dynamic>> getObject(String path) async =>
-      _asObject(await _send('GET', path));
+      _asObject(await _sendJson('GET', path));
+
+  Future<List<Map<String, dynamic>>> getList(String path) async {
+    try {
+      final decoded = jsonDecode(await _sendJson('GET', path));
+      if (decoded is List) {
+        return decoded.cast<Map<String, dynamic>>();
+      }
+    } on FormatException {
+      throw const ApiException(ApiException.genericMessage);
+    }
+    throw const ApiException(ApiException.genericMessage);
+  }
+
+  /// The raw bytes of a file, for example an image that needs the token.
+  Future<Uint8List> getBytes(String path) async {
+    final request = http.Request('GET', Uri.parse('$_baseUrl$path'));
+    return (await _execute(request)).bodyBytes;
+  }
 
   Future<Map<String, dynamic>> postObject(
     String path,
     Map<String, dynamic> body,
-  ) async => _asObject(await _send('POST', path, body: body));
+  ) async => _asObject(await _sendJson('POST', path, body: body));
 
   Future<Map<String, dynamic>> putObject(
     String path,
     Map<String, dynamic> body,
-  ) async => _asObject(await _send('PUT', path, body: body));
+  ) async => _asObject(await _sendJson('PUT', path, body: body));
+
+  /// Sends one file as a multipart form field and returns the JSON answer.
+  Future<Map<String, dynamic>> postFile(
+    String path, {
+    required String field,
+    required String fileName,
+    required String contentType,
+    required List<int> bytes,
+  }) async {
+    final request = http.MultipartRequest('POST', Uri.parse('$_baseUrl$path'))
+      ..files.add(
+        http.MultipartFile.fromBytes(
+          field,
+          bytes,
+          filename: fileName,
+          contentType: MediaType.parse(contentType),
+        ),
+      );
+    final response = await _execute(request);
+    return _asObject(utf8.decode(response.bodyBytes, allowMalformed: true));
+  }
 
   /// For endpoints that answer without content.
   Future<void> post(String path, [Map<String, dynamic>? body]) =>
-      _send('POST', path, body: body);
+      _sendJson('POST', path, body: body);
 
-  Future<void> delete(String path) => _send('DELETE', path);
+  Future<void> delete(String path) => _sendJson('DELETE', path);
 
-  Future<String> _send(
+  Future<String> _sendJson(
     String method,
     String path, {
     Map<String, dynamic>? body,
   }) async {
-    final sentToken = token;
     final request = http.Request(method, Uri.parse('$_baseUrl$path'));
     request.headers['Accept'] = 'application/json';
-    if (sentToken != null) {
-      request.headers['Authorization'] = 'Bearer $sentToken';
-    }
     if (body != null) {
       request.headers['Content-Type'] = 'application/json; charset=utf-8';
       request.body = jsonEncode(body);
+    }
+    final response = await _execute(request);
+    return utf8.decode(response.bodyBytes, allowMalformed: true);
+  }
+
+  /// Adds the token, sends the request and turns a failure into an
+  /// [ApiException]. A 401 for the current token logs the user out once.
+  Future<http.Response> _execute(http.BaseRequest request) async {
+    final sentToken = token;
+    if (sentToken != null) {
+      request.headers['Authorization'] = 'Bearer $sentToken';
     }
 
     final http.Response response;
@@ -78,9 +126,8 @@ class ApiClient {
       throw const ApiException(ApiException.unreachableMessage);
     }
 
-    final responseBody = utf8.decode(response.bodyBytes, allowMalformed: true);
     if (response.statusCode >= 200 && response.statusCode < 300) {
-      return responseBody;
+      return response;
     }
 
     // Parallel calls can all fail with 401; only the first one still matches.
@@ -91,7 +138,10 @@ class ApiClient {
       onUnauthorized?.call();
     }
 
-    throw ApiException.fromResponse(response.statusCode, responseBody);
+    throw ApiException.fromResponse(
+      response.statusCode,
+      utf8.decode(response.bodyBytes, allowMalformed: true),
+    );
   }
 
   Map<String, dynamic> _asObject(String body) {

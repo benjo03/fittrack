@@ -229,6 +229,10 @@ namespace FitTrack.Api.Data.Migrations
 
                     b.HasIndex("MuscleGroupId");
 
+                    b.HasIndex("Name")
+                        .IsUnique()
+                        .HasFilter("[IsCustom] = 0 AND [IsDeleted] = 0");
+
                     b.ToTable("Exercises", (string)null);
                 });
 
