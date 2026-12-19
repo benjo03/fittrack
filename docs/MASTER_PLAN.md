@@ -48,11 +48,12 @@ fittrack/
 │   │   ├── Options/                  (strongly typed config bound from .env)
 │   │   ├── Constants/                (AppRoles, PagingConstants, ...)
 │   │   ├── SeedData/Images/
+│   │   ├── SeedData/Recommender/     (training-data.csv, step 6.2; saved model lives in the `models` Docker volume)
 │   │   └── Dockerfile
 │   ├── FitTrack.Worker/              (RabbitMQ consumer, SMTP sender, Dockerfile)
 │   └── FitTrack.Contracts/           (RabbitMQ message records and queue names shared by Api and Worker)
 ├── tests/
-│   └── FitTrack.Api.Tests/           (xUnit: state machines, validation rules, recommender, records)
+│   └── FitTrack.Api.Tests/           (xUnit: state machines, validation rules, recommender (ML.NET), records)
 └── apps/
     ├── fittrack_shared/              (Dart package: API client, models, auth, 401 handling, validators, theme, common widgets)
     ├── fittrack_desktop/             (Flutter Windows, Admin)
@@ -111,12 +112,12 @@ The 10-table minimum is met twice over even if borderline tables (PlanExerciseSe
 
 **0.1 Repository and machine setup**
 - Claude (done in the planning thread): CLAUDE.md, README.md skeleton, .gitignore, .env.example, docs/MASTER_PLAN.md, docs/PROGRESS.md, docs/SETUP.md, .claude helpers.
-- Benjamin by hand: install and check tools (docs/SETUP.md section 1), prepare accounts and keys (section 2), create `.env` from `.env.example`, `git init`, first commit, public GitHub repository, enable release immutability (section 3), send the professor the PayPal and ML.NET questions (section 5 below).
+- Benjamin by hand: install and check tools (docs/SETUP.md section 1), prepare accounts and keys (section 2), create `.env` from `.env.example`, `git init`, first commit, public GitHub repository, enable release immutability (section 3), send the professor the PayPal question (section 6 below). The ML.NET question is answered: required (2026-12-19).
 - Checklist: B, M (gitignore, public repo, immutability)
 - Done when: repo is on GitHub, public, immutability is on, `.env` exists locally and is ignored (`git check-ignore .env` prints `.env`).
 - Verify: `git status` clean, `git check-ignore -v .env`, GitHub Settings shows "Enable release immutability" checked.
 
-### Phase 1: Foundation (5.5 days)
+### Phase 1: Foundation (5.75 days)
 
 Everything later steps rely on: compose, config, layering, full data model, auth, seed, worker, Flutter shells.
 
@@ -178,6 +179,14 @@ Everything later steps rely on: compose, config, layering, full data model, auth
 - Checklist: H (reset password, 401), F, B (10.0.2.2)
 - Done when: on the AVD with `API_BASE_URL=http://10.0.2.2:5000` all flows work end to end, including the reset email.
 - Verify: manual AVD run, `flutter analyze`.
+
+**1.9 ML.NET runtime check** (0.25 day)
+- Goal: prove that Microsoft.ML builds, trains, predicts and saves a model inside the API container, before the recommender depends on it (decided 2026-12-19: the professor requires ML.NET).
+- Backend: add the `Microsoft.ML` package to `FitTrack.Api`. `Services/Recommender/MlRuntimeCheck` trains a tiny regression on about 30 fixed in-memory rows, predicts one value, saves and reloads the model in a temporary file, and computes feature contributions. It runs once at API startup in a background-safe way and logs one line. It must never stop the API from starting: on any failure it logs one clear error (`ILogger<T>`, no empty catch) and startup continues. It trains only this tiny in-memory model on each start and never retrains the real recommender model. The real guard is an xUnit test with the same logic on the host (`dotnet test` fails if ML.NET breaks).
+- Docker: try the current Alpine images first. Expected result: the Microsoft.ML native libraries are glibc builds and fail on Alpine (musl). If the check fails there, move the Api Dockerfile (`build` and `final` stage) to pinned Debian slim tags (`sdk` and `aspnet`, no `latest`), drop the `apk add icu-libs` and `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT` lines (Debian images ship ICU), keep the uploads ownership step. The Worker does not use ML.NET and stays on Alpine. Docker Desktop must be running.
+- Checklist: A, B, D
+- Done when: `docker compose up -d --build` starts all 4 containers healthy and the API log shows the check passing; the xUnit test passes.
+- Verify: `docker compose logs api | grep -i "ML.NET"` shows the pass line with the predicted value, `dotnet test`, `docker compose exec api ls /app` shows the native libraries, `docker compose ps`.
 
 ### Phase 2: Admin core (2.5 days)
 
@@ -298,7 +307,7 @@ Includes the base of should-have 1 (StartedAt/EndedAt, statuses, one active work
 - Done when: finished workout is on top of the history without refresh.
 - Verify: manual.
 
-### Phase 6: Profile, health log, recommender, progress (2.5 days)
+### Phase 6: Profile, health log, recommender, progress (3.5 days)
 
 **6.1 Profile and health log** (1 day)
 - Goal: inputs for the recommender are really entered.
@@ -308,14 +317,21 @@ Includes the base of should-have 1 (StartedAt/EndedAt, statuses, one active work
 - Done when: profile and health entries saved and validated on server and client.
 - Verify: manual, endpoint calls with invalid values.
 
-**6.2 Calorie recommender** (1 day)
-- Goal: explainable recommendation exactly as documented.
-- Backend: phase 1 Harris-Benedict with activity factor from Completed workouts in the last 7 days; phase 2 after 14 days of data: 30-day window, weekly averages, linear regression of weight, `maintenance = avg_calories - (avg_weight_change * 7700 / period_days)`, deficit or surplus by goal. All signals used: calories, weight, workouts, goal, gender, age, height. Regenerated after every health log entry and goal change (same transaction). Explanation text in Bosnian. Seed 30+ days of health logs for the `client` account.
-- Docs: `recommender-dokumentacija.md` (Bosnian) matching the code.
-- Mobile: recommendation card with explanation and phase.
+**6.2 Calorie recommender with ML.NET** (2 days)
+- Goal: explainable recommendation produced by an ML.NET regression model, exactly as documented. Depends on 1.9.
+- Training data: `src/FitTrack.Api/SeedData/Recommender/training-data.csv`, committed, about 5000 rows, generated by a documented script with a fixed seed from published energy-balance equations plus noise. Columns: gender, age, height, weight, avg_calories_30d, weight_change_per_week, workouts_per_week; label: maintenance kcal. The dataset is synthetic, and the documentation says so, with the generator formula, value ranges and licence (own work).
+- Backend:
+  - Missing profile data: if the client's gender, date of birth or height is missing, the API returns a clear "complete your profile" result naming the missing fields (no recommendation row is written, no guessing, no default values). Both phases need these fields.
+  - Phase 1 (cold start, under 14 days of data): Harris-Benedict with activity factor from Completed workouts in the last 7 days.
+  - Phase 2 (14 or more days of data): the ML.NET regression model (SDCA, a linear trainer) predicts `maintenance` from the user's 30-day features (weekly averages, weight trend from linear regression). Deficit or surplus by goal is applied in code. All signals used: calories, weight, workouts, goal, gender, age, height.
+  - Explanation: per-prediction feature contributions from ML.NET (`CalculateFeatureContribution` on the linear model). The top factors are rendered in Bosnian (for example "Tvoj prosječni unos od X kcal povećava procjenu za +Y kcal").
+  - Model file: trained from the CSV on first start if missing, then saved to the `models` Docker volume and loaded on later starts (no retraining per start). Directory and CSV path come from `.env` (`RECOMMENDER_MODEL_DIR`, `RECOMMENDER_TRAINING_DATA_PATH`), bound to `RecommenderOptions` with `ValidateOnStart`. `PredictionEngine` is not thread-safe: use `PredictionEnginePool` or a lock.
+  - Regenerated after every health log entry and goal change (same transaction). Explanation text in Bosnian. Seed 30+ days of health logs for the `client` account.
+- Docs: `recommender-dokumentacija.md` (Bosnian): dataset, features, trainer, evaluation (RMSE and R² on a held-out split), contribution method, model file location, missing-profile behaviour. It must match the code.
+- Mobile: recommendation card with explanation, top factors and phase. When profile data is missing the card shows which fields are missing and a button to the profile screen instead of a number.
 - Checklist: L
-- Done when: unit tests cover both phases with fixed data; documentation formulas match the code.
-- Verify: `dotnet test`, manual check with seeded client.
+- Done when: unit tests cover both phases with fixed data and the missing-profile result (each of gender, date of birth, height missing). They check that contributions plus bias equal the prediction and that a prediction is reproducible with the committed CSV. The model file survives `docker compose restart api`. Documentation formulas match the code.
+- Verify: `dotnet test`, manual check with seeded client and with a client without a date of birth, `docker compose exec api ls /app/models`.
 
 **6.3 Progress charts** (0.5 day)
 - Goal: client sees progress.
@@ -421,6 +437,7 @@ Includes the base of should-have 1 (StartedAt/EndedAt, statuses, one active work
 | 1.6 | 1.4 | 1.7, 1.8 |
 | 1.7 | 1.1 | 1.2 to 1.6 |
 | 1.8 | 1.6, 1.7 | 2.1 API part |
+| 1.9 | 1.8 | 2.1 |
 | 2.1 | 1.5, 1.7 | 1.8 |
 | 2.2 | 2.1 | 3.1 |
 | 2.3 | 1.6, 1.7 | 3.1 |
@@ -436,7 +453,7 @@ Includes the base of should-have 1 (StartedAt/EndedAt, statuses, one active work
 | 5.2 | 5.1 | 6.1 API part, 8.1 |
 | 5.3 | 5.2 | 6.1 |
 | 6.1 | 1.8 | 5.x |
-| 6.2 | 6.1, 5.1 | 7.2, 8.x |
+| 6.2 | 6.1, 5.1, 1.9 | 7.2, 8.x |
 | 6.3 | 5.3 | 7.1, 8.x |
 | 7.1 | 3.5, 4.2, 6.1 | 8.x |
 | 7.2 | 3.5 | 6.x, 8.x |
@@ -455,18 +472,19 @@ Parallel lanes in practice:
 | Phase | Days | Running total |
 |---|---|---|
 | 0 Setup | 0.5 | 0.5 |
-| 1 Foundation | 5.5 | 6.0 |
-| 2 Admin core | 2.5 | 8.5 |
-| 3 Plans and purchase | 4.0 | 12.5 |
-| 4 Notifications, chat, news | 2.5 | 15.0 |
-| 5 Workout logging | 2.5 | 17.5 |
-| 6 Profile, health, recommender, charts | 2.5 | 20.0 |
-| 7 Trainer tools, reviews | 1.5 | 21.5 |
-| 8 Desktop reporting | 1.5 | **23.0 (MVS)** |
-| 9 Should-haves | 3.0 | 26.0 |
-| 10 Review and release | 5.0 to 7.0 | 31.0 to 33.0 |
+| 1 Foundation | 5.75 | 6.25 |
+| 2 Admin core | 2.5 | 8.75 |
+| 3 Plans and purchase | 4.0 | 12.75 |
+| 4 Notifications, chat, news | 2.5 | 15.25 |
+| 5 Workout logging | 2.5 | 17.75 |
+| 6 Profile, health, recommender, charts | 3.5 | 21.25 |
+| 7 Trainer tools, reviews | 1.5 | 22.75 |
+| 8 Desktop reporting | 1.5 | **24.25 (MVS)** |
+| 9 Should-haves | 3.0 | 27.25 |
+| 10 Review and release | 5.0 to 7.0 | 32.25 to 34.25 |
 
-**The full plan does not fit in 28 days.** Phases 0 to 8 plus the minimum 5 release days fill exactly 28 days. The three should-have days do not fit unless earlier phases run ahead of the estimate.
+**The full plan does not fit in 28 days, and since the ML.NET decision (2026-12-19) not even the MVS does.** Phases 0 to 8 plus the minimum 5 release days now come to 29.25 days, which is **1.25 days over the 28-day limit** (before: exactly 28). The overrun comes from step 1.9 (+0.25 day) and the ML.NET recommender in 6.2 (+1 day). The three should-have days do not fit at all.
+> **Overrun: 1.25 days.** It must be absorbed by time saved in Phases 1 to 8 (steps that finish ahead of estimate), by the 1 to 2 day buffer, or by shortening Phase 10 to its 5-day minimum. Nothing in Phases 1 to 8 is cut, and the whole should-have block (Phase 9) is already beyond the cut line. If the overrun is still open after Phase 5, tell the professor or move the submission date before cutting any must-have.
 
 > **CUT LINE (strict 28 days): between Phase 8 and Phase 9.**
 > Cut from the bottom, in this order: 9.5 warm-up marker, 9.4 PR detection, 9.3 previous performance, 9.2 unilateral sets, 9.1 forgotten-workout adjustment.
@@ -478,7 +496,7 @@ Optional PayPal step (P.1, 1 day: `PayPalPaymentService` with Orders API sandbox
 ## 6. Open questions and risks to settle before step 1.1
 
 1. **PayPal**: ask the professor whether Stripe alone satisfies his note. Default: Stripe only, PayPal optional after 9.5.
-2. **ML.NET**: ask whether the recommender must use ML.NET. Default: plain C# regression as documented; if ML.NET is required, phase 2 becomes an ML.NET regression (+1 day in 6.2).
+2. **ML.NET**: resolved 2026-12-19, the professor confirmed the recommender must use ML.NET. Phase 2 is an ML.NET regression (+1 day in 6.2), and step 1.9 checks the runtime first. Risk: Microsoft.ML native libraries may not run on Alpine, so the Api image may move to Debian slim (decided in 1.9).
 3. **Submission date**: the exact deadline of the exam term decides whether day 28 is real; confirm it.
 4. **ClientPlan flow (proposed default)**: purchase creates Pending + payment; trainer accepts (Confirmed) or rejects with reason (Cancelled + full refund); client or admin may cancel Pending or Confirmed with reason and a full refund of the charged amount; Completed only after EndDate. Confirm or change the refund rule for Confirmed plans.
 5. **Roles and statuses**: Roles is a seeded read-only table and statuses are C# enums (needed by the state machines). The sylabus asks for CRUD of "statuses" as reference data; confirm this reading with the professor if unsure.

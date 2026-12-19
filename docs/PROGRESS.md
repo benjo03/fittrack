@@ -14,6 +14,7 @@ Status: `todo`, `in progress`, `done`, `cut`. A step is `done` only after build,
 | 1.6 | Worker, RabbitMQ and password reset | A, E, B | done | 18f33ad | Commit "Step 1.6: Worker, RabbitMQ and password reset". Reset limits: 5 wrong tries, 1 request per minute, 10 codes per 24 h. The Worker exits when it stops consuming (also on a broker restart) and Docker restarts it. `[AllowAnonymous]` on the two reset endpoints is accepted |
 | 1.7 | Flutter shared package and desktop shell | B, F, H, G | done | 40a8a37 | Commit "Step 1.7: Flutter shared package and desktop shell". Uses `material_ui` because `flutter/material.dart` is deprecated in Flutter 3.50; built-in widget texts are Bosnian (`AppLocalization`). Fonts are the official Google Fonts files (Inter only as a variable font). The Windows build needs Developer Mode. Secure storage failures surface as `TokenStorageException`, because the Windows plugin does not throw `PlatformException`. 1.8 reuses `SessionController`, `ApiClient` and the theme |
 | 1.8 | Mobile shell and account screens | H, F, B | done | db9ef5a | Commit "Step 1.8: Mobile shell and account screens". Application id `ba.fittrack.mobile`. The Android build needs NDK 28.2.13676358 and CMake 3.22.1. No network security config: Dart's HTTP client does not read it, so plain HTTP to the local API works without one. Manual checks were run by Benjamin on 2026-12-16, after the step commit db9ef5a (the step was marked done before them), and all passed: password reset on the emulator with a real e-mail and the 6-box input (wrong code error, pasted right code, login with the new password, resend countdown); desktop wrong password, login with spaces around the username, logout. Known small issues, not fixed: (a) X on the new-password screen also discards the typed e-mail of the forgot-password screen without asking; (b) Back and X stay enabled while "Pošalji novi kod" is in flight, and resend and submit can run at the same time; (c) "Zaboravili ste lozinku?" and "Registrujte se" stay enabled while a login is in progress; (d) switching tabs during logout re-enables "Odjava" |
+| 1.9 | ML.NET runtime check | A, B, D | todo | | Added 2026-12-19 after the professor required ML.NET. Check never blocks API startup (logs one error), the xUnit test is the guard. Api image may move from Alpine to Debian slim (decided in this step) |
 | 2.1 | Reference data CRUD | C, D, F, G | todo | | Also builds the generic reference-data service base (moved from 1.3) with IMemoryCache |
 | 2.2 | Exercises with images | C, D, E, F, G | todo | | |
 | 2.3 | Trainer verification and user management | I, F, G, E | todo | | Deactivating a user must call `ITokenStateService.Update`, otherwise an existing token keeps working for up to 60 s |
@@ -29,7 +30,7 @@ Status: `todo`, `in progress`, `done`, `cut`. A step is `done` only after build,
 | 5.2 | Mobile active workout | F, H | todo | | |
 | 5.3 | Workout history (master-details) | H, D | todo | | |
 | 6.1 | Profile and health log | H, F, E, C | todo | | |
-| 6.2 | Calorie recommender | L | todo | | |
+| 6.2 | Calorie recommender with ML.NET | L | todo | | 2 days, depends on 1.9. Regression model, per-prediction feature contributions, documented synthetic training dataset, model file in the `models` volume via `.env`. Missing gender, date of birth or height returns a "complete your profile" result, no guessing |
 | 6.3 | Progress charts | D, H | todo | | |
 | 7.1 | Trainer client dashboard and plan editing | E, D, H | todo | | |
 | 7.2 | Reviews | I | todo | | |
@@ -53,7 +54,7 @@ Status: `todo`, `in progress`, `done`, `cut`. A step is `done` only after build,
 | Plan item | Question | Answer | Date |
 |---|---|---|---|
 | 1 | Is Stripe alone enough, or is PayPal required? | | |
-| 2 | Is ML.NET required for the recommender? | | |
+| 2 | Is ML.NET required for the recommender? | Yes, required (professor confirmed). Plan overrun of 1.25 days is recorded in MASTER_PLAN section 5 | 2026-12-19 |
 | 3 | Exact submission deadline | | |
 | 4 | Refund rule for cancelling a Confirmed plan | | |
 | 5 | Roles read-only, statuses as enums: acceptable? | | |
