@@ -1,0 +1,37 @@
+import '../api/api_client.dart';
+import '../api/paged_result.dart';
+import 'reference_item.dart';
+
+/// The calls for one kind of reference data, for example `/muscle-groups`.
+class ReferenceDataService {
+  const ReferenceDataService(this._client, this._path);
+
+  final ApiClient _client;
+  final String _path;
+
+  Future<PagedResult<ReferenceItem>> list({
+    required int page,
+    required int pageSize,
+    String search = '',
+  }) async {
+    final query = Uri(
+      queryParameters: {
+        'page': '$page',
+        'pageSize': '$pageSize',
+        if (search.trim().isNotEmpty) 'search': search.trim(),
+      },
+    ).query;
+    final json = await _client.getObject('$_path?$query');
+    return PagedResult.fromJson(json, ReferenceItem.fromJson);
+  }
+
+  Future<ReferenceItem> create(String name) async =>
+      ReferenceItem.fromJson(await _client.postObject(_path, {'name': name}));
+
+  Future<ReferenceItem> update(int id, String name) async =>
+      ReferenceItem.fromJson(
+        await _client.putObject('$_path/$id', {'name': name}),
+      );
+
+  Future<void> delete(int id) => _client.delete('$_path/$id');
+}

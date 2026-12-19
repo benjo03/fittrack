@@ -45,14 +45,15 @@ class EmptyTokenStorage implements TokenStorage {
 }
 
 Future<void> pumpApp(WidgetTester tester, FakeAuthService auth) async {
+  final client = ApiClient(baseUrl: 'http://api.test');
   final session = SessionController(
-    client: ApiClient(baseUrl: 'http://api.test'),
+    client: client,
     authService: auth,
     storage: EmptyTokenStorage(),
     allowedRoles: const {AppRoles.admin},
     roleRefusedMessage: adminOnlyMessage,
   );
-  await tester.pumpWidget(FitTrackDesktopApp(session: session));
+  await tester.pumpWidget(FitTrackDesktopApp(session: session, client: client));
   await session.restore();
   await tester.pumpAndSettle();
 }

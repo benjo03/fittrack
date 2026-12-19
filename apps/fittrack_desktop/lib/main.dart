@@ -18,6 +18,6 @@ void main() {
     roleRefusedMessage: adminOnlyMessage,
   );
 
-  runApp(FitTrackDesktopApp(session: session));
+  runApp(FitTrackDesktopApp(session: session, client: client));
   session.restore();
 }

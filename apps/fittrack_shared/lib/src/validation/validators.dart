@@ -27,6 +27,10 @@ abstract final class Validators {
   static const personNameMessage = 'Najviše $personNameMaxLength znakova.';
   static const bioMessage = 'Najviše $bioMaxLength znakova.';
   static const resetCodeMessage = 'Kod mora imati 6 cifara.';
+  static const referenceNameMaxLength = 100;
+  static const referenceNameRequiredMessage = 'Naziv je obavezan.';
+  static const referenceNameTooLongMessage =
+      'Naziv može imati najviše $referenceNameMaxLength znakova.';
 
   static final _username = RegExp(r'^[\p{L}\p{Nd}._-]+$', unicode: true);
   static final _email = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
@@ -96,6 +100,17 @@ abstract final class Validators {
 
   static String? bio(String? value) =>
       _requiredWithin(value?.trim(), bioMaxLength, bioMessage);
+
+  /// The name of a muscle group, equipment type or split type.
+  static String? referenceName(String? value) {
+    final text = value?.trim() ?? '';
+    if (text.isEmpty) {
+      return referenceNameRequiredMessage;
+    }
+    return text.length > referenceNameMaxLength
+        ? referenceNameTooLongMessage
+        : null;
+  }
 
   static String? resetCode(String? value) {
     final text = value?.trim() ?? '';

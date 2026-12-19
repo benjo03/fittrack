@@ -4,4 +4,7 @@ public static class ApiRoutes
 {
     public const string Health = "/health";
     public const string Hubs = "/hubs";
+    public const string MuscleGroups = "/muscle-groups";
+    public const string EquipmentTypes = "/equipment-types";
+    public const string SplitTypes = "/split-types";
 }

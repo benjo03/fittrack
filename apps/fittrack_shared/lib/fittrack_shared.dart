@@ -11,6 +11,8 @@ export 'src/localization/app_localization.dart';
 export 'src/models/auth_response.dart';
 export 'src/models/registration.dart';
 export 'src/models/user.dart';
+export 'src/reference_data/reference_data_service.dart';
+export 'src/reference_data/reference_item.dart';
 export 'src/theme/app_theme.dart';
 export 'src/theme/code_input_theme.dart';
 export 'src/validation/validators.dart';

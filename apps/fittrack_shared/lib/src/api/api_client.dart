@@ -37,9 +37,16 @@ class ApiClient {
     Map<String, dynamic> body,
   ) async => _asObject(await _send('POST', path, body: body));
 
+  Future<Map<String, dynamic>> putObject(
+    String path,
+    Map<String, dynamic> body,
+  ) async => _asObject(await _send('PUT', path, body: body));
+
   /// For endpoints that answer without content.
   Future<void> post(String path, [Map<String, dynamic>? body]) =>
       _send('POST', path, body: body);
+
+  Future<void> delete(String path) => _send('DELETE', path);
 
   Future<String> _send(
     String method,

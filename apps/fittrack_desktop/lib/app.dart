@@ -8,9 +8,14 @@ const adminOnlyMessage =
     'Desktop aplikacija je namijenjena samo administratorima.';
 
 class FitTrackDesktopApp extends StatefulWidget {
-  const FitTrackDesktopApp({super.key, required this.session});
+  const FitTrackDesktopApp({
+    super.key,
+    required this.session,
+    required this.client,
+  });
 
   final SessionController session;
+  final ApiClient client;
 
   @override
   State<FitTrackDesktopApp> createState() => _FitTrackDesktopAppState();
@@ -81,7 +86,10 @@ class _FitTrackDesktopAppState extends State<FitTrackDesktopApp> {
             body: Center(child: CircularProgressIndicator()),
           ),
           SessionStatus.signedOut => LoginScreen(session: widget.session),
-          SessionStatus.signedIn => HomeShell(session: widget.session),
+          SessionStatus.signedIn => HomeShell(
+            session: widget.session,
+            client: widget.client,
+          ),
         },
       ),
     );

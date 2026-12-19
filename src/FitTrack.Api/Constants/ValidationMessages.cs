@@ -3,6 +3,9 @@ namespace FitTrack.Api.Constants;
 public static class ValidationMessages
 {
     public const string Required = "Polje je obavezno.";
+    public const string ReferenceNameRequired = "Naziv je obavezan.";
+    public const string ReferenceNameLength = "Naziv može imati najviše 100 znakova.";
+    public const string SearchLength = "Pretraga može imati najviše 100 znakova.";
     public const string Username = "Korisničko ime mora imati 3-50 znakova: slova, brojevi, tačka, crtica ili donja crta.";
     public const string Email = "Unesite e-mail u formatu ime@domena.com.";
     public const string Phone = "Telefon mora imati 6-15 cifara, npr. +38761123456.";
