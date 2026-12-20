@@ -5,6 +5,9 @@ import 'reference_option.dart';
 
 /// The calls for one kind of reference data, for example `/muscle-groups`.
 class ReferenceDataService {
+  static const splitTypesPath = '/split-types';
+  static const muscleGroupsPath = '/muscle-groups';
+
   const ReferenceDataService(this._client, this._path);
 
   final ApiClient _client;

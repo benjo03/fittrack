@@ -18,6 +18,12 @@ void main() {
     roleRefusedMessage: mobileRolesMessage,
   );
 
-  runApp(FitTrackMobileApp(session: session, accounts: AccountService(client)));
+  runApp(
+    FitTrackMobileApp(
+      session: session,
+      accounts: AccountService(client),
+      client: client,
+    ),
+  );
   session.restore();
 }

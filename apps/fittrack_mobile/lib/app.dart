@@ -12,10 +12,12 @@ class FitTrackMobileApp extends StatefulWidget {
     super.key,
     required this.session,
     required this.accounts,
+    required this.client,
   });
 
   final SessionController session;
   final AccountService accounts;
+  final ApiClient client;
 
   @override
   State<FitTrackMobileApp> createState() => _FitTrackMobileAppState();
@@ -76,7 +78,10 @@ class _FitTrackMobileAppState extends State<FitTrackMobileApp> {
             session: widget.session,
             accounts: widget.accounts,
           ),
-          SessionStatus.signedIn => HomeShell(session: widget.session),
+          SessionStatus.signedIn => HomeShell(
+            session: widget.session,
+            client: widget.client,
+          ),
         },
       ),
     );

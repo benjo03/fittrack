@@ -120,7 +120,7 @@ class App {
       roleRefusedMessage: mobileRolesMessage,
     );
     await tester.pumpWidget(
-      FitTrackMobileApp(session: session, accounts: accounts),
+      FitTrackMobileApp(session: session, accounts: accounts, client: client),
     );
     await session.restore();
     await tester.pumpAndSettle();
