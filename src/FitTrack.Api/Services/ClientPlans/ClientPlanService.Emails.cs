@@ -62,8 +62,8 @@ public sealed partial class ClientPlanService
                 item.Client.Email,
                 item.Client.FirstName,
                 item.Client.FirstName + " " + item.Client.LastName,
-                item.Plan.Trainer.Email,
-                item.Plan.Trainer.FirstName,
+                item.Plan.Trainer!.Email,
+                item.Plan.Trainer!.FirstName,
                 item.Plan.Name,
                 item.StartDate,
                 item.EndDate))

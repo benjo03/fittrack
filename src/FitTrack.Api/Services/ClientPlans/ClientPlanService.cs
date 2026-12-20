@@ -114,8 +114,8 @@ public sealed partial class ClientPlanService(
                 item.Plan.Name.Contains(term)
                 || item.Client.FirstName.Contains(term)
                 || item.Client.LastName.Contains(term)
-                || item.Plan.Trainer.FirstName.Contains(term)
-                || item.Plan.Trainer.LastName.Contains(term));
+                || item.Plan.Trainer!.FirstName.Contains(term)
+                || item.Plan.Trainer!.LastName.Contains(term));
         }
 
         // The newest request first, so a new one appears on top without a refresh.
@@ -138,7 +138,7 @@ public sealed partial class ClientPlanService(
         select new ClientPlanRow(
             item.Id,
             item.Plan.Name,
-            item.Plan.Trainer.FirstName + " " + item.Plan.Trainer.LastName,
+            item.Plan.Trainer!.FirstName + " " + item.Plan.Trainer!.LastName,
             item.Client.FirstName + " " + item.Client.LastName,
             item.Status,
             payment.Status == PaymentStatus.Completed,

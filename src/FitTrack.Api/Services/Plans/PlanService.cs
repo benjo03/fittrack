@@ -16,6 +16,7 @@ public sealed class PlanService(
     FitTrackDbContext context,
     ICurrentUserService currentUser,
     IVerifiedTrainerGuard guard,
+    PlanContentSynchronizer content,
     ILogger<PlanService> logger) : IPlanService
 {
     public async Task<PagedResult<PlanListItemResponse>> ListMineAsync(
@@ -44,7 +45,7 @@ public sealed class PlanService(
                 plan.Id,
                 plan.Name,
                 plan.SplitType.Name,
-                plan.DurationWeeks,
+                plan.DurationWeeks!.Value,
                 plan.Price,
                 plan.IsPublished,
                 plan.Workouts.Count,
@@ -85,7 +86,7 @@ public sealed class PlanService(
         var header = await context.Plans
             .AsNoTracking()
             .Where(plan => plan.Id == id && plan.IsTemplate && !plan.IsDeleted)
-            .Select(plan => new { plan.TrainerId, plan.IsPublished, TrainerIsActive = plan.Trainer.IsActive })
+            .Select(plan => new { plan.TrainerId, plan.IsPublished, TrainerIsActive = plan.Trainer!.IsActive })
             .SingleOrDefaultAsync(cancellationToken)
             ?? throw new NotFoundException(PlanMessages.NotFound);
 
@@ -102,10 +103,10 @@ public sealed class PlanService(
     {
         var trainerId = currentUser.UserId;
         await guard.EnsureVerifiedAsync(trainerId, cancellationToken);
-        await EnsureSplitTypeExistsAsync(request.SplitTypeId, cancellationToken);
-        await EnsureExercisesAvailableAsync(request, trainerId, cancellationToken);
+        await content.EnsureSplitTypeExistsAsync(request.SplitTypeId, cancellationToken);
+        await content.EnsureExercisesAvailableAsync(request.Workouts, trainerId, cancellationToken);
 
-        // Everything is new here, so an id in the request is refused. One SaveChanges makes the whole tree all or nothing.
+        // One SaveChanges makes the whole tree all or nothing.
         var plan = new Plan
         {
             TrainerId = trainerId,
@@ -118,15 +119,7 @@ public sealed class PlanService(
             CreatedAt = DateTime.UtcNow,
         };
 
-        for (var index = 0; index < request.Workouts.Count; index++)
-        {
-            if (request.Workouts[index].Id is not null)
-            {
-                throw UnknownItem($"{PlanMessages.WorkoutsField}[{index}].id");
-            }
-
-            SyncWorkout(plan, existing: null, request.Workouts[index], index);
-        }
+        content.AddWorkouts(plan, request.Workouts);
 
         context.Plans.Add(plan);
         await context.SaveChangesAsync(cancellationToken);
@@ -149,8 +142,8 @@ public sealed class PlanService(
 
         EnsureOwner(plan, trainerId);
         await guard.EnsureVerifiedAsync(trainerId, cancellationToken);
-        await EnsureSplitTypeExistsAsync(request.SplitTypeId, cancellationToken);
-        await EnsureExercisesAvailableAsync(request, trainerId, cancellationToken);
+        await content.EnsureSplitTypeExistsAsync(request.SplitTypeId, cancellationToken);
+        await content.EnsureExercisesAvailableAsync(request.Workouts, trainerId, cancellationToken);
 
         plan.Name = request.Name;
         plan.Description = request.Description;
@@ -158,7 +151,7 @@ public sealed class PlanService(
         plan.DurationWeeks = request.DurationWeeks;
         plan.Price = request.Price;
 
-        await SyncWorkoutsAsync(plan, request.Workouts, cancellationToken);
+        await content.SyncWorkoutsAsync(plan, request.Workouts, cancellationToken);
         await context.SaveChangesAsync(cancellationToken);
 
         logger.LogInformation("Trainer {TrainerId} updated plan {PlanId}", trainerId, plan.Id);
@@ -168,7 +161,7 @@ public sealed class PlanService(
     public async Task<PlanResponse> PublishAsync(int id, CancellationToken cancellationToken)
     {
         var plan = await FindOwnedAsync(id, cancellationToken);
-        await guard.EnsureVerifiedAsync(plan.TrainerId, cancellationToken);
+        await guard.EnsureVerifiedAsync(plan.TrainerId!.Value, cancellationToken);
 
         plan.IsPublished = true;
         await context.SaveChangesAsync(cancellationToken);
@@ -289,155 +282,6 @@ public sealed class PlanService(
             throw new ForbiddenException(PlanMessages.NotOwner);
         }
     }
-
-    private async Task EnsureSplitTypeExistsAsync(int splitTypeId, CancellationToken cancellationToken)
-    {
-        if (!await context.SplitTypes.AnyAsync(item => item.Id == splitTypeId, cancellationToken))
-        {
-            throw new BusinessException(
-                ErrorMessages.BadRequest,
-                new Dictionary<string, string[]> { [PlanMessages.SplitTypeField] = [PlanMessages.SplitTypeMissing] });
-        }
-    }
-
-    // Every exercise of the request must be visible to the trainer: a catalog exercise or the trainer's own custom one.
-    private async Task EnsureExercisesAvailableAsync(PlanRequest request, int trainerId, CancellationToken cancellationToken)
-    {
-        var requested = request.Workouts.SelectMany(workout => workout.Exercises).Select(exercise => exercise.ExerciseId).Distinct().ToList();
-        var available = (await context.Exercises
-            .Where(exercise => requested.Contains(exercise.Id) && !exercise.IsDeleted && (!exercise.IsCustom || exercise.CreatedById == trainerId))
-            .Select(exercise => exercise.Id)
-            .ToListAsync(cancellationToken)).ToHashSet();
-
-        var errors = new Dictionary<string, string[]>();
-        for (var workoutIndex = 0; workoutIndex < request.Workouts.Count; workoutIndex++)
-        {
-            var exercises = request.Workouts[workoutIndex].Exercises;
-            for (var exerciseIndex = 0; exerciseIndex < exercises.Count; exerciseIndex++)
-            {
-                if (!available.Contains(exercises[exerciseIndex].ExerciseId))
-                {
-                    errors[$"{PlanMessages.WorkoutsField}[{workoutIndex}].exercises[{exerciseIndex}].{PlanMessages.ExerciseIdField}"] =
-                        [PlanMessages.ExerciseMissing];
-                }
-            }
-        }
-
-        if (errors.Count > 0)
-        {
-            throw new BusinessException(ErrorMessages.BadRequest, errors);
-        }
-    }
-
-    private async Task SyncWorkoutsAsync(Plan plan, List<PlanWorkoutRequest> requests, CancellationToken cancellationToken)
-    {
-        var existing = plan.Workouts.ToDictionary(workout => workout.Id);
-        var used = new HashSet<int>();
-
-        for (var index = 0; index < requests.Count; index++)
-        {
-            var request = requests[index];
-            PlanWorkout? current = null;
-            if (request.Id is { } workoutId && (!existing.TryGetValue(workoutId, out current) || !used.Add(workoutId)))
-            {
-                throw UnknownItem($"{PlanMessages.WorkoutsField}[{index}].id");
-            }
-
-            SyncWorkout(plan, current, request, index);
-        }
-
-        var removed = plan.Workouts.Where(workout => workout.Id != 0 && !used.Contains(workout.Id)).ToList();
-        if (removed.Count == 0)
-        {
-            return;
-        }
-
-        var removedIds = removed.Select(workout => workout.Id).ToList();
-        var loggedId = await context.WorkoutLogs
-            .Where(log => log.PlanWorkoutId != null && removedIds.Contains(log.PlanWorkoutId.Value))
-            .Select(log => log.PlanWorkoutId)
-            .FirstOrDefaultAsync(cancellationToken);
-
-        if (loggedId is { } blockedId)
-        {
-            var name = removed.Single(workout => workout.Id == blockedId).Name;
-            throw new ConflictException(string.Format(CultureInfo.InvariantCulture, PlanMessages.WorkoutInUseFormat, name));
-        }
-
-        context.PlanWorkouts.RemoveRange(removed);
-    }
-
-    // Writes one workout from its request. With existing == null a new workout is added, otherwise it is changed in place.
-    private void SyncWorkout(Plan plan, PlanWorkout? existing, PlanWorkoutRequest request, int index)
-    {
-        var workout = existing ?? new PlanWorkout();
-        if (existing is null)
-        {
-            plan.Workouts.Add(workout);
-        }
-
-        workout.Name = request.Name;
-        workout.Order = index + 1;
-
-        var currentExercises = workout.Exercises.ToDictionary(exercise => exercise.Id);
-        var used = new HashSet<int>();
-        for (var exerciseIndex = 0; exerciseIndex < request.Exercises.Count; exerciseIndex++)
-        {
-            var exerciseRequest = request.Exercises[exerciseIndex];
-            var path = $"{PlanMessages.WorkoutsField}[{index}].exercises[{exerciseIndex}]";
-            PlanExercise? current = null;
-            if (exerciseRequest.Id is { } itemId && (!currentExercises.TryGetValue(itemId, out current) || !used.Add(itemId)))
-            {
-                throw UnknownItem($"{path}.id");
-            }
-
-            SyncExercise(workout, current, exerciseRequest, exerciseIndex, path);
-        }
-
-        context.PlanExercises.RemoveRange(workout.Exercises.Where(exercise => exercise.Id != 0 && !used.Contains(exercise.Id)).ToList());
-    }
-
-    private void SyncExercise(PlanWorkout workout, PlanExercise? existing, PlanExerciseRequest request, int index, string path)
-    {
-        var item = existing ?? new PlanExercise();
-        if (existing is null)
-        {
-            workout.Exercises.Add(item);
-        }
-
-        item.ExerciseId = request.ExerciseId;
-        item.Order = index + 1;
-
-        var currentSets = item.Sets.ToDictionary(set => set.Id);
-        var used = new HashSet<int>();
-        for (var setIndex = 0; setIndex < request.Sets.Count; setIndex++)
-        {
-            var setRequest = request.Sets[setIndex];
-            PlanExerciseSet? current = null;
-            if (setRequest.Id is { } setId && (!currentSets.TryGetValue(setId, out current) || !used.Add(setId)))
-            {
-                throw UnknownItem($"{path}.sets[{setIndex}].id");
-            }
-
-            var set = current ?? new PlanExerciseSet();
-            if (current is null)
-            {
-                item.Sets.Add(set);
-            }
-
-            set.Order = setIndex + 1;
-            set.SetType = setRequest.SetType;
-            set.TargetReps = setRequest.TargetReps;
-            set.TargetRepsMax = setRequest.TargetRepsMax;
-            set.TargetRir = setRequest.TargetRir;
-            set.IsUnilateral = setRequest.IsUnilateral;
-        }
-
-        context.PlanExerciseSets.RemoveRange(item.Sets.Where(set => set.Id != 0 && !used.Contains(set.Id)).ToList());
-    }
-
-    private static BusinessException UnknownItem(string field) =>
-        new(ErrorMessages.BadRequest, new Dictionary<string, string[]> { [field] = [PlanMessages.UnknownItem] });
 
     private sealed record PlanListRow(
         int Id,

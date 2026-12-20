@@ -197,17 +197,24 @@ class PlanDraft {
     this.durationWeeks,
     this.price,
     this.isPublished = false,
+    this.isPersonal = false,
     List<PlanWorkoutDraft>? workouts,
   }) : workouts = workouts ?? [PlanWorkoutDraft()];
 
-  factory PlanDraft.fromJson(Map<String, dynamic> json) => PlanDraft(
+  /// [isPersonal] marks a client's own plan, whose response has no weeks, price
+  /// or publishing.
+  factory PlanDraft.fromJson(
+    Map<String, dynamic> json, {
+    bool isPersonal = false,
+  }) => PlanDraft(
     id: json['id'] as int,
     name: json['name'] as String,
     description: json['description'] as String? ?? '',
     splitTypeId: json['splitTypeId'] as int,
-    durationWeeks: json['durationWeeks'] as int,
-    price: (json['price'] as num).toDouble(),
-    isPublished: json['isPublished'] as bool,
+    durationWeeks: isPersonal ? null : json['durationWeeks'] as int,
+    price: isPersonal ? null : (json['price'] as num).toDouble(),
+    isPublished: !isPersonal && json['isPublished'] as bool,
+    isPersonal: isPersonal,
     workouts: (json['workouts'] as List)
         .cast<Map<String, dynamic>>()
         .map(PlanWorkoutDraft.fromJson)
@@ -221,6 +228,9 @@ class PlanDraft {
   int? durationWeeks;
   double? price;
   final bool isPublished;
+
+  /// A client's own plan: no weeks, price or publishing.
+  final bool isPersonal;
   final List<PlanWorkoutDraft> workouts;
 
   bool get canAddWorkout => workouts.length < PlanLimits.maxWorkouts;
@@ -229,8 +239,7 @@ class PlanDraft {
     'name': name.trim(),
     'description': description.trim().isEmpty ? null : description.trim(),
     'splitTypeId': splitTypeId,
-    'durationWeeks': durationWeeks,
-    'price': price,
+    if (!isPersonal) ...{'durationWeeks': durationWeeks, 'price': price},
     'workouts': [for (final workout in workouts) workout.toJson()],
   };
 }

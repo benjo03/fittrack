@@ -33,7 +33,7 @@ public sealed partial class ClientPlanPaymentService(
         var clientId = currentUser.UserId;
         var plan = await context.Plans
             .AsNoTracking()
-            .Where(item => item.Id == request.PlanId && item.IsTemplate && item.IsPublished && !item.IsDeleted && item.Trainer.IsActive)
+            .Where(item => item.Id == request.PlanId && item.IsTemplate && item.IsPublished && !item.IsDeleted && item.Trainer!.IsActive)
             .Select(item => new { item.Id, item.Price })
             .SingleOrDefaultAsync(cancellationToken)
             ?? throw new NotFoundException(PaymentMessages.PlanNotAvailable);

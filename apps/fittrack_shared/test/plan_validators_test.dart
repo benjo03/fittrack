@@ -23,6 +23,10 @@ void main() {
 
   group('limits and messages equal the API', () {
     test('limits', () {
+      expect(
+        PlanLimits.maxPersonalPlans,
+        int.parse(limits['MaxPersonalPlans']!),
+      );
       expect(PlanLimits.nameMinLength, int.parse(limits['NameMinLength']!));
       expect(PlanLimits.nameMaxLength, int.parse(fields['Name']!));
       expect(

@@ -19,7 +19,8 @@ class PlanEditorPage extends StatefulWidget {
     this.planId,
   });
 
-  final PlanService plans;
+  /// Trainer plans or the client's own plans; the editor adapts to the store.
+  final PlanStore plans;
   final ExerciseService exercises;
   final List<ReferenceOption> splitTypes;
   final List<ReferenceOption> muscleGroups;
@@ -54,7 +55,7 @@ class _PlanEditorPageState extends State<PlanEditorPage>
     super.initState();
     _tabs.addListener(_onTabChanged);
     if (widget.planId == null) {
-      _draft = PlanDraft();
+      _draft = PlanDraft(isPersonal: widget.plans.isPersonal);
     } else {
       _loadPlan();
     }
@@ -304,9 +305,12 @@ class _PlanEditorPageState extends State<PlanEditorPage>
   Widget build(BuildContext context) {
     final draft = _draft;
     final isNew = widget.planId == null;
+    final isPersonal = widget.plans.isPersonal;
 
     return TabbedFormPage(
-      title: isNew ? 'Novi plan' : 'Izmjena plana',
+      title: isPersonal
+          ? (isNew ? 'Novi vlastiti plan' : 'Izmjena vlastitog plana')
+          : (isNew ? 'Novi plan' : 'Izmjena plana'),
       formKey: formKey,
       blockedReason: isSending ? _sendingReason : null,
       isDirty: _isDirty,
@@ -466,47 +470,49 @@ class _PlanEditorPageState extends State<PlanEditorPage>
             _onEdited();
           },
         ),
-        const SizedBox(height: 16),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: PlanNumberField(
-                label: 'Trajanje (sedmice)',
-                initialValue: draft.durationWeeks,
-                helper: '${PlanLimits.minWeeks} do ${PlanLimits.maxWeeks}',
-                validator: PlanValidators.weeks,
-                serverError: _error('durationWeeks'),
-                onChanged: (value) {
-                  draft.durationWeeks = value;
-                  _onEdited();
-                },
-              ),
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: TextFormField(
-                initialValue: draft.price == null
-                    ? ''
-                    : PlanValidators.formatPrice(draft.price!),
-                decoration: const InputDecoration(
-                  labelText: 'Cijena',
-                  helperText: 'Npr. 9,99',
-                  suffixText: PriceFormat.currencyLabel,
+        if (!draft.isPersonal) ...[
+          const SizedBox(height: 16),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: PlanNumberField(
+                  label: 'Trajanje (sedmice)',
+                  initialValue: draft.durationWeeks,
+                  helper: '${PlanLimits.minWeeks} do ${PlanLimits.maxWeeks}',
+                  validator: PlanValidators.weeks,
+                  serverError: _error('durationWeeks'),
+                  onChanged: (value) {
+                    draft.durationWeeks = value;
+                    _onEdited();
+                  },
                 ),
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                ),
-                validator: PlanValidators.price,
-                forceErrorText: _error('price'),
-                onChanged: (value) {
-                  draft.price = PlanValidators.parsePrice(value);
-                  _onEdited();
-                },
               ),
-            ),
-          ],
-        ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: TextFormField(
+                  initialValue: draft.price == null
+                      ? ''
+                      : PlanValidators.formatPrice(draft.price!),
+                  decoration: const InputDecoration(
+                    labelText: 'Cijena',
+                    helperText: 'Npr. 9,99',
+                    suffixText: PriceFormat.currencyLabel,
+                  ),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  validator: PlanValidators.price,
+                  forceErrorText: _error('price'),
+                  onChanged: (value) {
+                    draft.price = PlanValidators.parsePrice(value);
+                    _onEdited();
+                  },
+                ),
+              ),
+            ],
+          ),
+        ],
       ],
     );
   }

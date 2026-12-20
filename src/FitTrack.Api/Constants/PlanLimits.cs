@@ -16,6 +16,7 @@ public static class PlanLimits
     public const decimal MinPrice = 2.00m;
     public const decimal MaxPrice = 9999.99m;
 
+    public const int MaxPersonalPlans = 20;
     public const int MaxWorkouts = 7;
     public const int MaxExercisesPerWorkout = 15;
     public const int MaxSetsPerExercise = 10;

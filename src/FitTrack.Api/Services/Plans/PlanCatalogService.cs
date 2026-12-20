@@ -17,7 +17,7 @@ public sealed class PlanCatalogService(FitTrackDbContext context, ICurrentUserSe
     {
         var plans = context.Plans
             .AsNoTracking()
-            .Where(plan => plan.IsTemplate && plan.IsPublished && !plan.IsDeleted && plan.Trainer.IsActive);
+            .Where(plan => plan.IsTemplate && plan.IsPublished && !plan.IsDeleted && plan.Trainer!.IsActive);
 
         var term = filter.Search?.Trim();
         if (!string.IsNullOrEmpty(term))
@@ -80,10 +80,10 @@ public sealed class PlanCatalogService(FitTrackDbContext context, ICurrentUserSe
                 item.Plan.Name,
                 item.Plan.Description,
                 item.Plan.SplitType.Name,
-                item.Plan.DurationWeeks,
+                item.Plan.DurationWeeks!.Value,
                 item.Plan.Price,
-                item.Plan.TrainerId,
-                item.Plan.Trainer.FirstName + " " + item.Plan.Trainer.LastName,
+                item.Plan.TrainerId!.Value,
+                item.Plan.Trainer!.FirstName + " " + item.Plan.Trainer.LastName,
                 item.Plan.Workouts.Count,
                 item.Average,
                 item.Count,

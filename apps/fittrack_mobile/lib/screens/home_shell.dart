@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'account_screen.dart';
 import 'client_home_screen.dart';
 import 'client_plan_list_screen.dart';
+import 'my_plans_screen.dart';
 import 'plan_catalog_screen.dart';
 import 'trainer_home_screen.dart';
 import 'trainer_plans_screen.dart';
@@ -45,6 +46,7 @@ class _HomeShellState extends State<HomeShell> {
   late final _plans = PlanService(widget.client);
   late final _catalog = PlanCatalogService(widget.client);
   late final _clientPlans = ClientPlanService(widget.client);
+  late final _personalPlans = PersonalPlanService(widget.client);
   late final _exercises = ExerciseService(widget.client);
   late final _splitTypes = ReferenceDataService(
     widget.client,
@@ -105,9 +107,12 @@ class _HomeShellState extends State<HomeShell> {
           service: _clientPlans,
           mode: ClientPlanListMode.trainer,
         ),
-        (_Tab.myPlans, _) => ClientPlanListScreen(
-          service: _clientPlans,
-          mode: ClientPlanListMode.client,
+        (_Tab.myPlans, _) => MyPlansScreen(
+          clientPlans: _clientPlans,
+          personalPlans: _personalPlans,
+          exercises: _exercises,
+          splitTypes: _splitTypes,
+          muscleGroups: _muscleGroups,
         ),
         (_Tab.catalog, _) => PlanCatalogScreen(
           catalog: _catalog,

@@ -1,3 +1,4 @@
+using FitTrack.Api.Dtos.PersonalPlans;
 using FitTrack.Api.Dtos.Plans;
 using FitTrack.Api.Constants;
 using FitTrack.Api.Entities;
@@ -35,11 +36,11 @@ public static class PlanMappings
         plan.Description,
         plan.SplitTypeId,
         plan.SplitType.Name,
-        plan.DurationWeeks,
+        plan.DurationWeeks!.Value,
         plan.Price,
         ImageUrl: null,
-        plan.TrainerId,
-        plan.Trainer.FirstName + " " + plan.Trainer.LastName,
+        plan.TrainerId!.Value,
+        plan.Trainer!.FirstName + " " + plan.Trainer.LastName,
         plan.IsPublished,
         isPreview,
         rating.Average,
@@ -48,6 +49,15 @@ public static class PlanMappings
         activeClientCount,
         plan.CreatedAt,
         workouts);
+
+    public static PersonalPlanResponse ToPersonalResponse(Plan plan) => new(
+        plan.Id,
+        plan.Name,
+        plan.Description,
+        plan.SplitTypeId,
+        plan.SplitType.Name,
+        plan.CreatedAt,
+        ToFullWorkouts(plan));
 
     private static List<PlanWorkoutResponse> ToFullWorkouts(Plan plan) => plan.Workouts
         .OrderBy(workout => workout.Order)

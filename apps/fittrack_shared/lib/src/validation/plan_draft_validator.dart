@@ -19,11 +19,13 @@ abstract final class PlanDraftValidator {
     check('name', PlanValidators.name(draft.name));
     check('description', PlanValidators.description(draft.description));
     check('splitTypeId', PlanValidators.splitType(draft.splitTypeId));
-    check(
-      'durationWeeks',
-      PlanValidators.weeks(draft.durationWeeks?.toString()),
-    );
-    check('price', PlanValidators.priceAmount(draft.price));
+    if (!draft.isPersonal) {
+      check(
+        'durationWeeks',
+        PlanValidators.weeks(draft.durationWeeks?.toString()),
+      );
+      check('price', PlanValidators.priceAmount(draft.price));
+    }
     if (draft.workouts.isEmpty ||
         draft.workouts.length > PlanLimits.maxWorkouts) {
       check('workouts', PlanValidators.workoutsMessage);

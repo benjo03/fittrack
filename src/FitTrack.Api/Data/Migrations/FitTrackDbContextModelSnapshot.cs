@@ -508,7 +508,7 @@ namespace FitTrack.Api.Data.Migrations
                         .HasMaxLength(2000)
                         .HasColumnType("nvarchar(2000)");
 
-                    b.Property<int>("DurationWeeks")
+                    b.Property<int?>("DurationWeeks")
                         .HasColumnType("int");
 
                     b.Property<string>("ImagePath")
@@ -529,6 +529,9 @@ namespace FitTrack.Api.Data.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
+                    b.Property<int?>("OwnerClientId")
+                        .HasColumnType("int");
+
                     b.Property<decimal>("Price")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
@@ -539,10 +542,12 @@ namespace FitTrack.Api.Data.Migrations
                     b.Property<int>("SplitTypeId")
                         .HasColumnType("int");
 
-                    b.Property<int>("TrainerId")
+                    b.Property<int?>("TrainerId")
                         .HasColumnType("int");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("OwnerClientId");
 
                     b.HasIndex("SourcePlanId");
 
@@ -550,7 +555,10 @@ namespace FitTrack.Api.Data.Migrations
 
                     b.HasIndex("TrainerId");
 
-                    b.ToTable("Plans", (string)null);
+                    b.ToTable("Plans", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Plans_Owner", "([TrainerId] IS NOT NULL AND [OwnerClientId] IS NULL AND [DurationWeeks] IS NOT NULL) OR ([TrainerId] IS NULL AND [OwnerClientId] IS NOT NULL AND [DurationWeeks] IS NULL AND [IsTemplate] = 0 AND [IsPublished] = 0 AND [Price] = 0 AND [SourcePlanId] IS NULL)");
+                        });
                 });
 
             modelBuilder.Entity("FitTrack.Api.Entities.PlanExercise", b =>
@@ -1172,6 +1180,11 @@ namespace FitTrack.Api.Data.Migrations
 
             modelBuilder.Entity("FitTrack.Api.Entities.Plan", b =>
                 {
+                    b.HasOne("FitTrack.Api.Entities.User", "Owner")
+                        .WithMany()
+                        .HasForeignKey("OwnerClientId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("FitTrack.Api.Entities.Plan", "SourcePlan")
                         .WithMany()
                         .HasForeignKey("SourcePlanId")
@@ -1186,8 +1199,9 @@ namespace FitTrack.Api.Data.Migrations
                     b.HasOne("FitTrack.Api.Entities.User", "Trainer")
                         .WithMany()
                         .HasForeignKey("TrainerId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Owner");
 
                     b.Navigation("SourcePlan");
 

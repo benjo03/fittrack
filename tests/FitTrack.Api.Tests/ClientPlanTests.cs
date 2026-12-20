@@ -374,7 +374,7 @@ public sealed class ClientPlanTests
         var seenBySecond = await secondContext.ClientPlans.Include(item => item.Plan).SingleAsync(item => item.Id == id);
 
         new ClientPlanStateMachine(firstContext).Apply(
-            seenByFirst, ClientPlanStatus.Confirmed, new ClientPlanActor(seenByFirst.Plan.TrainerId, AppRoles.Trainer), null);
+            seenByFirst, ClientPlanStatus.Confirmed, new ClientPlanActor(seenByFirst.Plan.TrainerId!.Value, AppRoles.Trainer), null);
         await firstContext.SaveChangesAsync();
         new ClientPlanStateMachine(secondContext).Apply(
             seenBySecond, ClientPlanStatus.Cancelled, new ClientPlanActor(session.ClientId, AppRoles.Client), "Kasno.");

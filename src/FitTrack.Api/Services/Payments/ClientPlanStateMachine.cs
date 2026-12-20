@@ -49,7 +49,7 @@ public sealed class ClientPlanStateMachine(FitTrackDbContext context) : IClientP
                 var start = DateOnly.FromDateTime(now);
                 plan.StartDate = start;
                 // The last day of the plan: a plan of one week that starts today ends six days from today.
-                plan.EndDate = start.AddDays((plan.Plan.DurationWeeks * DaysPerWeek) - 1);
+                plan.EndDate = start.AddDays((plan.Plan.DurationWeeks!.Value * DaysPerWeek) - 1);
                 plan.ApprovedById = actor.UserId;
                 plan.ApprovedAt = now;
                 break;

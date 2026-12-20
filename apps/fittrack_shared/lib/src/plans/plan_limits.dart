@@ -11,6 +11,7 @@ abstract final class PlanLimits {
   static const maxPrice = 9999.99;
   static const priceDecimals = 2;
 
+  static const maxPersonalPlans = 20;
   static const maxWorkouts = 7;
   static const maxExercisesPerWorkout = 15;
   static const maxSetsPerExercise = 10;
