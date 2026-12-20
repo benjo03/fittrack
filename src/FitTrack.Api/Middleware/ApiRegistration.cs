@@ -6,6 +6,7 @@ using FitTrack.Api.Services.Exercises;
 using FitTrack.Api.Services.Messaging;
 using FitTrack.Api.Services.Recommender;
 using FitTrack.Api.Services.ReferenceData;
+using FitTrack.Api.Services.Verification;
 using Microsoft.Extensions.Options;
 using Microsoft.OpenApi;
 using AspNetCorsOptions = Microsoft.AspNetCore.Cors.Infrastructure.CorsOptions;
@@ -36,6 +37,7 @@ public static class ApiRegistration
         services.AddFitTrackRecommender();
         services.AddFitTrackReferenceData();
         services.AddFitTrackExercises();
+        services.AddFitTrackVerification();
         AddControllersWithValidation(services);
 
         services.AddCors();

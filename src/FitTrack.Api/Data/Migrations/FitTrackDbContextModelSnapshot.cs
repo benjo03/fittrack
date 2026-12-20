@@ -725,6 +725,7 @@ namespace FitTrack.Api.Data.Migrations
                         .HasColumnType("int");
 
                     b.Property<int>("Status")
+                        .IsConcurrencyToken()
                         .HasColumnType("int");
 
                     b.Property<DateTime>("SubmittedAt")

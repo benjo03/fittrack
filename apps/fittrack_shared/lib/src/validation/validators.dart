@@ -27,6 +27,10 @@ abstract final class Validators {
   static const personNameMessage = 'Najviše $personNameMaxLength znakova.';
   static const bioMessage = 'Najviše $bioMaxLength znakova.';
   static const resetCodeMessage = 'Kod mora imati 6 cifara.';
+  static const rejectionReasonMaxLength = 1000;
+  static const rejectionReasonRequiredMessage = 'Razlog odbijanja je obavezan.';
+  static const rejectionReasonTooLongMessage =
+      'Razlog može imati najviše $rejectionReasonMaxLength znakova.';
   static const referenceNameMaxLength = 100;
   static const referenceNameRequiredMessage = 'Naziv je obavezan.';
   static const referenceNameTooLongMessage =
@@ -100,6 +104,22 @@ abstract final class Validators {
 
   static String? bio(String? value) =>
       _requiredWithin(value?.trim(), bioMaxLength, bioMessage);
+
+  /// The bio of a client may be left out; a trainer needs one ([bio]).
+  static String? optionalBio(String? value) {
+    final text = value?.trim() ?? '';
+    return text.length > bioMaxLength ? bioMessage : null;
+  }
+
+  static String? rejectionReason(String? value) {
+    final text = value?.trim() ?? '';
+    if (text.isEmpty) {
+      return rejectionReasonRequiredMessage;
+    }
+    return text.length > rejectionReasonMaxLength
+        ? rejectionReasonTooLongMessage
+        : null;
+  }
 
   /// The name of a muscle group, equipment type or split type.
   static String? referenceName(String? value) {

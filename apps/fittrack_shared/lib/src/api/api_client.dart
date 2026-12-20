@@ -87,6 +87,10 @@ class ApiClient {
   Future<void> post(String path, [Map<String, dynamic>? body]) =>
       _sendJson('POST', path, body: body);
 
+  /// For endpoints that answer without content.
+  Future<void> put(String path, Map<String, dynamic> body) =>
+      _sendJson('PUT', path, body: body);
+
   Future<void> delete(String path) => _sendJson('DELETE', path);
 
   Future<String> _sendJson(

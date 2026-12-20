@@ -19,4 +19,18 @@ public static class UserMappings
             user.Bio,
             role,
             verificationStatus);
+
+    public static AdminUserResponse ToAdminResponse(this UserAccount account) =>
+        new(
+            account.User.Id,
+            account.User.Username,
+            account.User.FirstName,
+            account.User.LastName,
+            account.User.Email,
+            account.User.PhoneNumber,
+            account.User.Bio,
+            account.Role,
+            account.User.IsActive,
+            account.User.CreatedAt,
+            account.VerificationStatus);
 }

@@ -1,3 +1,7 @@
+export 'src/admin/admin_user.dart';
+export 'src/admin/admin_user_service.dart';
+export 'src/admin/trainer_verification.dart';
+export 'src/admin/trainer_verification_service.dart';
 export 'src/api/api_client.dart';
 export 'src/api/api_exception.dart';
 export 'src/api/paged_result.dart';
@@ -10,6 +14,7 @@ export 'src/constants/trainer_verification_statuses.dart';
 export 'src/exercises/exercise.dart';
 export 'src/exercises/exercise_service.dart';
 export 'src/exercises/image_formats.dart';
+export 'src/formatting/date_format.dart';
 export 'src/localization/app_localization.dart';
 export 'src/models/auth_response.dart';
 export 'src/models/registration.dart';

@@ -1,5 +1,6 @@
 using FitTrack.Api.Entities;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace FitTrack.Api.Data;
 
@@ -31,8 +32,19 @@ public class FitTrackDbContext(DbContextOptions<FitTrackDbContext> options) : Db
     public DbSet<News> News => Set<News>();
     public DbSet<PasswordResetCode> PasswordResetCodes => Set<PasswordResetCode>();
 
+    // SQL Server returns datetime2 values with Kind Unspecified, which System.Text.Json writes without a trailing Z.
+    // Every stored DateTime is UTC, so mark it as such on read and the API serializes it with Z.
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+    {
+        configurationBuilder.Properties<DateTime>().HaveConversion<UtcDateTimeConverter>();
+    }
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(FitTrackDbContext).Assembly);
     }
+
+    private sealed class UtcDateTimeConverter() : ValueConverter<DateTime, DateTime>(
+        value => value.Kind == DateTimeKind.Local ? value.ToUniversalTime() : value,
+        value => DateTime.SpecifyKind(value, DateTimeKind.Utc));
 }

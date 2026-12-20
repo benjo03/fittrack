@@ -8,4 +8,6 @@ public static class ApiRoutes
     public const string EquipmentTypes = "/equipment-types";
     public const string SplitTypes = "/split-types";
     public const string Exercises = "/exercises";
+    public const string TrainerVerifications = "/trainer-verifications";
+    public const string Users = "/users";
 }

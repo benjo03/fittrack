@@ -15,6 +15,8 @@ public static class ValidationMessages
     public const string PasswordsDoNotMatch = "Lozinke se ne podudaraju.";
     public const string PersonName = "Najviše 100 znakova.";
     public const string Bio = "Najviše 1000 znakova.";
+    public const string ReasonRequired = "Razlog odbijanja je obavezan.";
+    public const string ReasonLength = "Razlog može imati najviše 1000 znakova.";
     public const string BirthDate = "Korisnik mora imati između 13 i 100 godina.";
     public const string Height = "Visina mora biti između 100 i 250 cm.";
     public const string UsernameTaken = "Korisničko ime je zauzeto.";

@@ -12,6 +12,8 @@ public sealed class TrainerVerificationConfiguration : IEntityTypeConfiguration<
     {
         builder.ToTable("TrainerVerifications");
         builder.HasKey(x => x.Id);
+        // Two admins deciding at the same time: the second update finds a changed status and fails.
+        builder.Property(x => x.Status).IsConcurrencyToken();
         builder.Property(x => x.RejectionReason).HasMaxLength(FieldLengths.Reason);
         builder.HasOne(x => x.Trainer).WithMany().HasForeignKey(x => x.TrainerId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne(x => x.ReviewedBy).WithMany().HasForeignKey(x => x.ReviewedById).OnDelete(DeleteBehavior.Restrict);

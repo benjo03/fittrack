@@ -5,6 +5,8 @@ import 'exercises_screen.dart';
 import 'home_screen.dart';
 import 'reference_data_labels.dart';
 import 'reference_data_screen.dart';
+import 'trainer_verifications_screen.dart';
+import 'users_screen.dart';
 
 /// Side navigation around a nested navigator, so it stays on pushed pages.
 class HomeShell extends StatefulWidget {
@@ -40,6 +42,9 @@ class _HomeShellState extends State<HomeShell> {
   // One service for all exercise screens, so loaded images are cached once.
   late final _exercises = ExerciseService(widget.client);
 
+  late final _verifications = TrainerVerificationService(widget.client);
+  late final _users = AdminUserService(widget.client);
+
   Widget _exercisesScreen({int? muscleGroupId, int? equipmentTypeId}) =>
       ExercisesScreen(
         service: _exercises,
@@ -54,6 +59,19 @@ class _HomeShellState extends State<HomeShell> {
       title: 'Početna',
       icon: Icons.home_outlined,
       build: () => const HomeScreen(),
+    ),
+    _Destination(
+      title: 'Verifikacija trenera',
+      icon: Icons.verified_user_outlined,
+      build: () => TrainerVerificationsScreen(service: _verifications),
+    ),
+    _Destination(
+      title: 'Korisnici',
+      icon: Icons.people_outline,
+      build: () => UsersScreen(
+        service: _users,
+        currentUsername: widget.session.user?.username ?? '',
+      ),
     ),
     _Destination(
       title: 'Vježbe',
@@ -130,14 +148,19 @@ class _HomeShellState extends State<HomeShell> {
                   children: [
                     Text('FitTrack', style: theme.textTheme.headlineSmall),
                     const SizedBox(height: 24),
-                    for (var i = 0; i < _destinations.length; i++)
-                      ListTile(
-                        leading: Icon(_destinations[i].icon),
-                        title: Text(_destinations[i].title),
-                        selected: i == _selected,
-                        onTap: () => _select(i),
+                    Expanded(
+                      child: ListView(
+                        children: [
+                          for (var i = 0; i < _destinations.length; i++)
+                            ListTile(
+                              leading: Icon(_destinations[i].icon),
+                              title: Text(_destinations[i].title),
+                              selected: i == _selected,
+                              onTap: () => _select(i),
+                            ),
+                        ],
                       ),
-                    const Spacer(),
+                    ),
                     Text(
                       widget.session.user?.fullName ?? '',
                       style: theme.textTheme.titleSmall,
