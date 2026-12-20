@@ -75,7 +75,7 @@ All FKs configured in EF configurations, `DeleteBehavior.Restrict` unless a casc
 | 3 | Plans | TrainerId (nullable since 3.6), OwnerClientId (nullable, added in 3.6), Name, Description, SplitTypeId, DurationWeeks (nullable since 3.6), Price, ImagePath, IsTemplate, SourcePlanId (self FK, personal copy), IsPublished, IsDeleted, CreatedAt |
 | 4 | PlanWorkouts | PlanId, Name, Order |
 | 5 | PlanExercises | PlanWorkoutId, ExerciseId, Order |
-| 6 | PlanExerciseSets | PlanExerciseId, Order, **SetType**, TargetReps (one number, per side when unilateral), TargetRir, **IsUnilateral** |
+| 6 | PlanExerciseSets | PlanExerciseId, Order, **SetType**, TargetReps (one number, per side when unilateral), TargetRepsMax (nullable upper limit; null means a fixed number, `TargetReps` is then the only value; check `TargetRepsMax IS NULL OR TargetRepsMax >= TargetReps`, added in 3.2a), TargetRir, **IsUnilateral** |
 | 7 | ClientPlans | ClientId, PlanId, PersonalPlanId, Status (Pending/Confirmed/Cancelled/Completed), StartDate, EndDate, CancellationReason, CancelledById, CancelledAt, ApprovedById, ApprovedAt, CompletedAt, CreatedAt. Filtered unique index (ClientId, PlanId) where Status in (Pending, Confirmed) |
 | 8 | ClientPlanStatusChanges | ClientPlanId, FromStatus, ToStatus, ChangedById, ChangedAt, Reason (audit trail) |
 | 9 | Payments | ClientPlanId, Amount, Currency, Status (Pending/Completed/Failed/Refunded), **Provider** (Stripe/PayPal), **ExternalPaymentId** (unique), **ExternalRefundId**, RefundedAmount, CreatedAt, PaidAt, RefundedAt |
