@@ -44,6 +44,8 @@ public sealed record PlanSetResponse(
     int Id,
     int Order,
     SetType SetType,
+    // TargetReps is the lower limit; TargetRepsMax is the optional upper limit (null: a fixed number).
     int TargetReps,
+    int? TargetRepsMax,
     int? TargetRir,
     bool IsUnilateral);

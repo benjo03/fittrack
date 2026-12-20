@@ -80,6 +80,7 @@ public static class PlanSeeder
         {
             SetType = SetType.Normal,
             TargetReps = item.Reps,
+            TargetRepsMax = item.RepsMax,
             TargetRir = item.Rir,
             IsUnilateral = item.IsUnilateral,
         }));

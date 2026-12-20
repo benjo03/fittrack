@@ -23,6 +23,8 @@ public static class PlanMessages
     public const string SetsRequired = "Vježba mora imati od 1 do 10 serija.";
     public const string Reps = "Broj ponavljanja mora biti od 1 do 100.";
     public const string Rir = "RIR mora biti od 0 do 10.";
+    public const string RepsMax = "Gornja granica ponavljanja mora biti od 1 do 100.";
+    public const string RepsRange = "Gornja granica ne smije biti manja od donje.";
 
     public const string WeeksRange = "Najmanji broj sedmica ne smije biti veći od najvećeg.";
     public const string PriceRange = "Najmanja cijena ne smije biti veća od najveće.";

@@ -214,7 +214,7 @@ Everything later steps rely on: compose, config, layering, full data model, auth
 - Done when: rejecting without reason is refused by the server; verified trainer can create plans afterwards; email received.
 - Verify: unit tests for allowed and forbidden transitions, endpoint calls, desktop check.
 
-### Phase 3: Plans and purchase (4 days)
+### Phase 3: Plans and purchase (5 days)
 
 **3.1 Plans API** (0.5 day)
 - Goal: trainers create and maintain plans.
@@ -223,16 +223,23 @@ Everything later steps rely on: compose, config, layering, full data model, auth
 - Done when: a full plan is created with one request and read back in order; another trainer gets 403.
 - Verify: tests for ownership and ordering, endpoint calls.
 
-**3.2 Mobile trainer plan builder** (1 day)
+**3.2a Plan set rep ranges (API)** (0.5 day, added 2026-12-20 with the plan builder redesign)
+- Goal: a set target is a rep range, not only a fixed number.
+- Backend: nullable `PlanExerciseSet.TargetRepsMax` (`TargetReps` stays the lower limit; null means a fixed number), check constraint `TargetRepsMax IS NULL OR TargetRepsMax >= TargetReps`, migration, request and response DTO field, validation with Bosnian messages (1 to 100, not below the lower limit, reported under `targetRepsMax`), service and mapping, seed plans with ranges.
+- Checklist: C (check constraint, migration), D, F
+- Done when: a range is saved and read back; an upper limit below the lower one or outside 1 to 100 is refused under its field; the 3.1 tests stay green.
+- Verify: unit tests, model check test, `/plan-catalog` call with a ranged set.
+
+**3.2 Mobile trainer plan builder** (1.5 days)
 - Goal: trainer builds a plan on the phone.
-- Mobile: my plans list, plan editor (name, split type dropdown, weeks, price, workouts, exercise picker with images, sets with reps, RIR, set type and unilateral switch, drag to reorder), publish toggle, delete with confirmation.
+- Mobile: my plans list with search, plan editor with two tabs ("Osnovno": name, description, split type, weeks, price; "Treninzi": workouts, exercises, sets). Errors, also from the server, show which tab they belong to and saving works from either tab. Exercise card with image, name and a menu (move up, move down, unilateral for all sets, remove); one compact row per set (tap the number to switch warm-up and normal, reps from and to, RIR); swipe left removes a set with an undo snackbar instead of a confirmation (a set exists only in the unsaved draft; workout, exercise and plan deletes keep their confirmation dialogs); drag reordering by long press with menu items and Semantics actions as the accessible fallback; limits 7, 15 and 10 with visible reasons; publish toggle; delete with confirmation. The set row is a reusable widget in `fittrack_shared` for step 5.2.
 - Checklist: F, H, G-like search on lists
 - Done when: trainer creates and publishes a plan on the AVD; it appears in the catalog.
 - Verify: manual AVD run.
 
 **3.3 Mobile plan catalog and details** (0.5 day)
 - Goal: client browses plans (master-details).
-- Mobile: catalog with split type, duration and price filters, rating and sort; plan details with workouts and exercises (master-details); trainer profile with rating.
+- Mobile: catalog with split type, duration and price filters, rating and sort; plan details with workouts and exercises (master-details); reps shown as a range "8-12" when `TargetRepsMax` is set; trainer profile with rating.
 - Checklist: H (overview, details, master-details), F
 - Done when: filters work against the server; no IDs visible.
 - Verify: manual AVD run.
@@ -247,7 +254,7 @@ Everything later steps rely on: compose, config, layering, full data model, auth
 
 **3.5 ClientPlan state machine, cancel and refund** (1 day)
 - Goal: the full business flow with audit.
-- Backend: central `ClientPlanStateMachine`: Pending -> Confirmed (trainer accepts, personal plan copy created) | Cancelled (trainer rejects with reason, client or admin cancels with reason). Confirmed -> Cancelled (client or admin, reason) | Completed (trainer or client, only after EndDate). Every cancel of a paid plan refunds the actually charged amount through `IPaymentService` in the same transaction scope; ClientPlanStatusChanges row for every transition; emails through the Worker.
+- Backend: central `ClientPlanStateMachine`: Pending -> Confirmed (trainer accepts, personal plan copy created with every set field including `TargetRepsMax`) | Cancelled (trainer rejects with reason, client or admin cancels with reason). Confirmed -> Cancelled (client or admin, reason) | Completed (trainer or client, only after EndDate). Every cancel of a paid plan refunds the actually charged amount through `IPaymentService` in the same transaction scope; ClientPlanStatusChanges row for every transition; emails through the Worker.
 - Mobile: client "Moji planovi" with status and cancel dialog (reason); trainer "Zahtjevi" with accept and reject (reason).
 - Desktop: client plans list with search by client, trainer, status; admin cancel with reason; status history view.
 - Checklist: I, J (refund), F, G
@@ -287,14 +294,14 @@ Includes the base of should-have 1 (StartedAt/EndedAt, statuses, one active work
 
 **5.1 Workouts API** (1 day)
 - Goal: server side of an active workout.
-- Backend: start (empty or from a plan workout of a Confirmed ClientPlan; StartedAt = UtcNow; second active workout refused, unique index violation mapped to a conflict message), get active, add/remove/reorder exercises, add/update/remove sets, complete set (CompletedAt), finish (EndedAt validated: after StartedAt, not in the future, not before last set CompletedAt), discard (status, not delete), create custom exercise (visible only to its creator).
+- Backend: start (empty or from a plan workout of a Confirmed ClientPlan; the plan set targets, including `TargetRepsMax`, are returned with the started workout; StartedAt = UtcNow; second active workout refused, unique index violation mapped to a conflict message), get active, add/remove/reorder exercises, add/update/remove sets, complete set (CompletedAt), finish (EndedAt validated: after StartedAt, not in the future, not before last set CompletedAt), discard (status, not delete), create custom exercise (visible only to its creator).
 - Checklist: D, E (ownership), F, I-like status rules
 - Done when: one active workout per user enforced by service and index; invalid EndedAt refused with clear messages.
 - Verify: unit tests for EndedAt rules and the single-active rule, endpoint calls.
 
 **5.2 Mobile active workout** (1 day)
 - Goal: client logs a workout on the phone.
-- Mobile: start from plan or empty, elapsed timer from StartedAt, set rows (weight, reps, RIR, complete checkbox), add exercises including custom, local rest timer (no background notification), finish and discard with confirmation dialogs, resume active workout after app restart.
+- Mobile: start from plan or empty, elapsed timer from StartedAt, set rows (weight, reps, RIR, complete checkbox) built on the shared set row from 3.2, plan targets shown as a range "8-12" when `TargetRepsMax` is set, add exercises including custom, local rest timer (no background notification), finish and discard with confirmation dialogs, resume active workout after app restart.
 - Checklist: F, H
 - Done when: a full workout is logged and finished on the AVD.
 - Verify: manual AVD run.
@@ -442,7 +449,8 @@ Includes the base of should-have 1 (StartedAt/EndedAt, statuses, one active work
 | 2.2 | 2.1 | 3.1 |
 | 2.3 | 1.6, 1.7 | 3.1 |
 | 3.1 | 2.2 | 2.3 |
-| 3.2 | 3.1, 1.8 | 3.3, 2.3 desktop part |
+| 3.2a | 3.1 | 2.3 |
+| 3.2 | 3.2a, 1.8 | 3.3, 2.3 desktop part |
 | 3.3 | 3.1, 1.8 | 3.2 |
 | 3.4 | 3.3 | 4.3 |
 | 3.5 | 3.4, 1.6 | 4.3 |
@@ -474,17 +482,17 @@ Parallel lanes in practice:
 | 0 Setup | 0.5 | 0.5 |
 | 1 Foundation | 5.75 | 6.25 |
 | 2 Admin core | 2.5 | 8.75 |
-| 3 Plans and purchase | 4.0 | 12.75 |
-| 4 Notifications, chat, news | 2.5 | 15.25 |
-| 5 Workout logging | 2.5 | 17.75 |
-| 6 Profile, health, recommender, charts | 3.5 | 21.25 |
-| 7 Trainer tools, reviews | 1.5 | 22.75 |
-| 8 Desktop reporting | 1.5 | **24.25 (MVS)** |
-| 9 Should-haves | 3.0 | 27.25 |
-| 10 Review and release | 5.0 to 7.0 | 32.25 to 34.25 |
+| 3 Plans and purchase | 5.0 | 13.75 |
+| 4 Notifications, chat, news | 2.5 | 16.25 |
+| 5 Workout logging | 2.5 | 18.75 |
+| 6 Profile, health, recommender, charts | 3.5 | 22.25 |
+| 7 Trainer tools, reviews | 1.5 | 23.75 |
+| 8 Desktop reporting | 1.5 | **25.25 (MVS)** |
+| 9 Should-haves | 3.0 | 28.25 |
+| 10 Review and release | 5.0 to 7.0 | 33.25 to 35.25 |
 
-**The full plan does not fit in 28 days, and since the ML.NET decision (2026-12-19) not even the MVS does.** Phases 0 to 8 plus the minimum 5 release days now come to 29.25 days, which is **1.25 days over the 28-day limit** (before: exactly 28). The overrun comes from step 1.9 (+0.25 day) and the ML.NET recommender in 6.2 (+1 day). The three should-have days do not fit at all.
-> **Overrun: 1.25 days.** It must be absorbed by time saved in Phases 1 to 8 (steps that finish ahead of estimate), by the 1 to 2 day buffer, or by shortening Phase 10 to its 5-day minimum. Nothing in Phases 1 to 8 is cut, and the whole should-have block (Phase 9) is already beyond the cut line. If the overrun is still open after Phase 5, tell the professor or move the submission date before cutting any must-have.
+**The full plan does not fit in 28 days, and since the ML.NET decision (2026-12-19) not even the MVS does.** Phases 0 to 8 plus the minimum 5 release days now come to 30.25 days, which is **2.25 days over the 28-day limit** (before: exactly 28). The overrun comes from step 1.9 (+0.25 day), the ML.NET recommender in 6.2 (+1 day) and the plan builder redesign in 3.2 and 3.2a (+1 day, decided 2026-12-20: rep ranges, tabs and compact set rows). The three should-have days do not fit at all.
+> **Overrun: 2.25 days.** It must be absorbed by time saved in Phases 1 to 8 (steps that finish ahead of estimate), by the 1 to 2 day buffer, or by shortening Phase 10 to its 5-day minimum. Nothing in Phases 1 to 8 is cut, and the whole should-have block (Phase 9) is already beyond the cut line. If the overrun is still open after Phase 5, tell the professor or move the submission date before cutting any must-have.
 
 > **CUT LINE (strict 28 days): between Phase 8 and Phase 9.**
 > Cut from the bottom, in this order: 9.5 warm-up marker, 9.4 PR detection, 9.3 previous performance, 9.2 unilateral sets, 9.1 forgotten-workout adjustment.

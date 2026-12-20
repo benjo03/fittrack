@@ -596,6 +596,9 @@ namespace FitTrack.Api.Data.Migrations
                     b.Property<int>("TargetReps")
                         .HasColumnType("int");
 
+                    b.Property<int?>("TargetRepsMax")
+                        .HasColumnType("int");
+
                     b.Property<int?>("TargetRir")
                         .HasColumnType("int");
 
@@ -603,7 +606,10 @@ namespace FitTrack.Api.Data.Migrations
 
                     b.HasIndex("PlanExerciseId");
 
-                    b.ToTable("PlanExerciseSets", (string)null);
+                    b.ToTable("PlanExerciseSets", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_PlanExerciseSets_RepsRange", "[TargetRepsMax] IS NULL OR [TargetRepsMax] >= [TargetReps]");
+                        });
                 });
 
             modelBuilder.Entity("FitTrack.Api.Entities.PlanWorkout", b =>

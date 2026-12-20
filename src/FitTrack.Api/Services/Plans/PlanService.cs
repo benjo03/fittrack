@@ -399,6 +399,7 @@ public sealed class PlanService(
             set.Order = setIndex + 1;
             set.SetType = setRequest.SetType;
             set.TargetReps = setRequest.TargetReps;
+            set.TargetRepsMax = setRequest.TargetRepsMax;
             set.TargetRir = setRequest.TargetRir;
             set.IsUnilateral = setRequest.IsUnilateral;
         }

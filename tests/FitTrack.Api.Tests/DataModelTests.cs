@@ -161,6 +161,20 @@ public class DataModelTests
     }
 
     [Fact]
+    public void A_plan_set_upper_rep_limit_is_optional_and_checked_against_the_lower_one()
+    {
+        using var context = CreateContext();
+        var model = DesignTimeModel(context);
+        var set = Entity<PlanExerciseSet>(model);
+
+        Assert.True(set.FindProperty(nameof(PlanExerciseSet.TargetRepsMax))!.IsNullable);
+        Assert.False(set.FindProperty(nameof(PlanExerciseSet.TargetReps))!.IsNullable);
+        var check = Assert.Single(set.GetCheckConstraints());
+        Assert.Equal(PlanExerciseSetConfiguration.RepsRangeCheckName, check.Name);
+        Assert.Equal("[TargetRepsMax] IS NULL OR [TargetRepsMax] >= [TargetReps]", check.Sql);
+    }
+
+    [Fact]
     public void Users_have_the_columns_the_recommender_and_logout_need()
     {
         using var context = CreateContext();

@@ -74,17 +74,30 @@ public sealed class PlanExerciseRequest
     public List<PlanSetRequest> Sets { get; init; } = [];
 }
 
-public sealed class PlanSetRequest
+public sealed class PlanSetRequest : IValidatableObject
 {
     public int? Id { get; init; }
 
     public Entities.Enums.SetType SetType { get; init; }
 
     [Range(PlanLimits.MinReps, PlanLimits.MaxReps, ErrorMessage = PlanMessages.Reps)]
+    // The lower rep limit; without TargetRepsMax it is the fixed target.
     public int TargetReps { get; init; }
+
+    // The optional upper rep limit. Null means a fixed number of reps.
+    [Range(PlanLimits.MinReps, PlanLimits.MaxReps, ErrorMessage = PlanMessages.RepsMax)]
+    public int? TargetRepsMax { get; init; }
 
     [Range(PlanLimits.MinRir, PlanLimits.MaxRir, ErrorMessage = PlanMessages.Rir)]
     public int? TargetRir { get; init; }
 
     public bool IsUnilateral { get; init; }
+
+    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    {
+        if (TargetRepsMax < TargetReps)
+        {
+            yield return new ValidationResult(PlanMessages.RepsRange, [nameof(TargetRepsMax)]);
+        }
+    }
 }

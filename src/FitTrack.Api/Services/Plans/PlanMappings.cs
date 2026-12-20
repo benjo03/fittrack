@@ -67,6 +67,6 @@ public static class PlanMappings
         item.Sets
             .OrderBy(set => set.Order)
             .ThenBy(set => set.Id)
-            .Select(set => new PlanSetResponse(set.Id, set.Order, set.SetType, set.TargetReps, set.TargetRir, set.IsUnilateral))
+            .Select(set => new PlanSetResponse(set.Id, set.Order, set.SetType, set.TargetReps, set.TargetRepsMax, set.TargetRir, set.IsUnilateral))
             .ToList());
 }

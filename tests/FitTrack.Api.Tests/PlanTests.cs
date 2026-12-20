@@ -85,8 +85,8 @@ public sealed class PlanTests
             await app.UserIdAsync("client1"), await app.UserIdAsync("trainer1"), splitTypeId, exerciseIds, hiddenId);
     }
 
-    private static object Set(int reps = 8, int? rir = 2, SetType type = SetType.Normal, bool unilateral = false, int? id = null) =>
-        new { id, setType = type.ToString(), targetReps = reps, targetRir = rir, isUnilateral = unilateral };
+    private static object Set(int reps = 8, int? rir = 2, SetType type = SetType.Normal, bool unilateral = false, int? id = null, int? repsMax = null) =>
+        new { id, setType = type.ToString(), targetReps = reps, targetRepsMax = repsMax, targetRir = rir, isUnilateral = unilateral };
 
     private static object Item(int exerciseId, int? id = null, params object[] sets) =>
         new { id, exerciseId, sets = sets.Length == 0 ? new[] { Set() } : sets };
@@ -161,6 +161,70 @@ public sealed class PlanTests
         Assert.Equal(["WarmUp", "Normal", "Normal"], sets.EnumerateArray().Select(item => item.GetProperty("setType").GetString()!).ToArray());
         Assert.Equal([1, 2, 3], sets.EnumerateArray().Select(item => item.GetProperty("order").GetInt32()).ToArray());
         Assert.Equal(2, sets[1].GetProperty("targetRir").GetInt32());
+    }
+
+
+    private static object PlanWithSets(Session session, params object[] sets) =>
+        Plan(session, "Plan s rasponom", 29.90m, 8, Workout("Push", null, Item(session.ExerciseIds[0], null, sets)));
+
+    private static JsonElement SetsOf(JsonElement plan) =>
+        plan.GetProperty("workouts")[0].GetProperty("exercises")[0].GetProperty("sets");
+
+    [Fact]
+    public async Task A_rep_range_is_saved_and_a_fixed_number_has_no_upper_limit()
+    {
+        await using var session = await StartAsync();
+
+        var id = await CreateAsync(session, body: PlanWithSets(session, Set(8, repsMax: 12), Set(10), Set(5, repsMax: 5)));
+
+        using var read = await session.App.SendAsync(HttpMethod.Get, $"{ApiRoutes.Plans}/{id}", session.Trainer);
+        var sets = SetsOf(await read.ReadJsonAsync());
+        Assert.Equal([8, 10, 5], sets.EnumerateArray().Select(item => item.GetProperty("targetReps").GetInt32()).ToArray());
+        Assert.Equal(12, sets[0].GetProperty("targetRepsMax").GetInt32());
+        Assert.Equal(JsonValueKind.Null, sets[1].GetProperty("targetRepsMax").ValueKind);
+        Assert.Equal(5, sets[2].GetProperty("targetRepsMax").GetInt32());
+    }
+
+    [Fact]
+    public async Task An_upper_limit_below_the_lower_one_or_out_of_range_is_refused_under_its_field()
+    {
+        await using var session = await StartAsync();
+
+        using var below = await session.App.SendAsync(HttpMethod.Post, ApiRoutes.Plans, session.Trainer, PlanWithSets(session, Set(10, repsMax: 9)));
+        using var tooHigh = await session.App.SendAsync(HttpMethod.Post, ApiRoutes.Plans, session.Trainer, PlanWithSets(session, Set(10, repsMax: 101)));
+        using var zero = await session.App.SendAsync(HttpMethod.Post, ApiRoutes.Plans, session.Trainer, PlanWithSets(session, Set(10, repsMax: 0)));
+
+        const string field = "workouts[0].exercises[0].sets[0].targetRepsMax";
+        Assert.Equal(HttpStatusCode.BadRequest, below.StatusCode);
+        Assert.Equal(PlanMessages.RepsRange, FieldError(await below.ReadJsonAsync(), field));
+        Assert.Equal(HttpStatusCode.BadRequest, tooHigh.StatusCode);
+        Assert.Equal(PlanMessages.RepsMax, FieldError(await tooHigh.ReadJsonAsync(), field));
+        Assert.Equal(HttpStatusCode.BadRequest, zero.StatusCode);
+        Assert.Equal(PlanMessages.RepsMax, FieldError(await zero.ReadJsonAsync(), field));
+    }
+
+    [Fact]
+    public async Task An_update_can_turn_a_fixed_number_into_a_range_and_back()
+    {
+        await using var session = await StartAsync();
+        var id = await CreateAsync(session, body: PlanWithSets(session, Set(8)));
+        using var created = await session.App.SendAsync(HttpMethod.Get, $"{ApiRoutes.Plans}/{id}", session.Trainer);
+        var plan = await created.ReadJsonAsync();
+        var workout = plan.GetProperty("workouts")[0];
+        var item = workout.GetProperty("exercises")[0];
+
+        object Body(int? repsMax) => Plan(session, "Plan s rasponom", 29.90m, 8, Workout(
+            "Push",
+            workout.GetProperty("id").GetInt32(),
+            Item(session.ExerciseIds[0], item.GetProperty("id").GetInt32(), Set(8, repsMax: repsMax, id: item.GetProperty("sets")[0].GetProperty("id").GetInt32()))));
+
+        using var toRange = await session.App.SendAsync(HttpMethod.Put, $"{ApiRoutes.Plans}/{id}", session.Trainer, Body(12));
+        Assert.Equal(HttpStatusCode.OK, toRange.StatusCode);
+        Assert.Equal(12, SetsOf(await toRange.ReadJsonAsync())[0].GetProperty("targetRepsMax").GetInt32());
+
+        using var toFixed = await session.App.SendAsync(HttpMethod.Put, $"{ApiRoutes.Plans}/{id}", session.Trainer, Body(null));
+        Assert.Equal(HttpStatusCode.OK, toFixed.StatusCode);
+        Assert.Equal(JsonValueKind.Null, SetsOf(await toFixed.ReadJsonAsync())[0].GetProperty("targetRepsMax").ValueKind);
     }
 
     [Fact]

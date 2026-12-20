@@ -1,7 +1,7 @@
 namespace FitTrack.Api.Data.Seeding;
 
 // One exercise of a seeded workout. WarmUp adds a light set in front of the working sets.
-public sealed record SeedPlanExercise(string ImageKey, int Sets, int Reps, int? Rir, bool WarmUp = false, bool IsUnilateral = false);
+public sealed record SeedPlanExercise(string ImageKey, int Sets, int Reps, int? Rir, bool WarmUp = false, bool IsUnilateral = false, int? RepsMax = null);
 
 public sealed record SeedPlanWorkout(string Name, IReadOnlyList<SeedPlanExercise> Exercises);
 
@@ -28,25 +28,25 @@ public static class SeedPlans
                 new("Push",
                 [
                     new("barbell-bench-press", 3, 8, 2, WarmUp: true),
-                    new("incline-dumbbell-press", 3, 10, 2),
+                    new("incline-dumbbell-press", 3, 10, 2, RepsMax: 12),
                     new("overhead-press", 3, 8, 2),
-                    new("dumbbell-lateral-raise", 3, 15, 1),
-                    new("triceps-pushdown", 3, 12, 1),
+                    new("dumbbell-lateral-raise", 3, 15, 1, RepsMax: 20),
+                    new("triceps-pushdown", 3, 12, 1, RepsMax: 15),
                 ]),
                 new("Pull",
                 [
                     new("pull-up", 3, 8, 2),
                     new("barbell-row", 3, 8, 2, WarmUp: true),
-                    new("seated-cable-row", 3, 10, 2),
+                    new("seated-cable-row", 3, 10, 2, RepsMax: 12),
                     new("face-pull", 3, 15, 1),
                     new("barbell-curl", 3, 10, 1),
-                    new("hammer-curl", 3, 12, 1),
+                    new("hammer-curl", 3, 12, 1, RepsMax: 15),
                 ]),
                 new("Legs",
                 [
                     new("barbell-squat", 4, 6, 2, WarmUp: true),
                     new("romanian-deadlift", 3, 8, 2),
-                    new("leg-press", 3, 12, 1),
+                    new("leg-press", 3, 12, 1, RepsMax: 15),
                     new("lying-leg-curl", 3, 12, 1),
                     new("standing-calf-raise", 4, 15, 1),
                 ]),
@@ -75,11 +75,11 @@ public static class SeedPlans
             [
                 new("Gornji dio",
                 [
-                    new("machine-chest-press", 3, 12, 2),
+                    new("machine-chest-press", 3, 12, 2, RepsMax: 15),
                     new("one-arm-dumbbell-row", 3, 10, 2, IsUnilateral: true),
-                    new("seated-dumbbell-press", 3, 12, 2),
+                    new("seated-dumbbell-press", 3, 12, 2, RepsMax: 15),
                     new("alternating-dumbbell-curl", 3, 12, 1, IsUnilateral: true),
-                    new("triceps-pushdown", 3, 12, 1),
+                    new("triceps-pushdown", 3, 12, 1, RepsMax: 15),
                 ]),
                 new("Donji dio",
                 [
