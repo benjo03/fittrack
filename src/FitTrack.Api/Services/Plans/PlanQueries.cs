@@ -1,5 +1,6 @@
 using FitTrack.Api.Constants;
 using FitTrack.Api.Data;
+using FitTrack.Api.Services.Payments;
 using Microsoft.EntityFrameworkCore;
 
 namespace FitTrack.Api.Services.Plans;
@@ -16,6 +17,24 @@ public static class PlanQueries
             .GroupBy(item => item.PlanId)
             .Select(group => new { group.Key, Count = group.Count() })
             .ToDictionaryAsync(group => group.Key, group => group.Count, cancellationToken);
+
+    // Plans the client has paid for and still holds (Pending or Confirmed). Unpaid attempts do not count.
+    public static async Task<HashSet<int>> PaidPlanIdsAsync(
+        FitTrackDbContext context,
+        int clientId,
+        IReadOnlyCollection<int> planIds,
+        CancellationToken cancellationToken)
+    {
+        var paid = PaymentQueries.PaidClientPlanIds(context);
+        var ids = await context.ClientPlans
+            .Where(item => item.ClientId == clientId
+                && planIds.Contains(item.PlanId)
+                && ClientPlanStatusGroups.Active.Contains(item.Status)
+                && paid.Contains(item.Id))
+            .Select(item => item.PlanId)
+            .ToListAsync(cancellationToken);
+        return ids.ToHashSet();
+    }
 
     // Reviews belong to a ClientPlan, which points at the catalog plan that was bought.
     public static async Task<Dictionary<int, PlanRating>> RatingsAsync(

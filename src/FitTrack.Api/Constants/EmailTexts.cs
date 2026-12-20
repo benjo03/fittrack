@@ -11,6 +11,7 @@ public static class EmailTexts
     public const string PasswordResetSubject = "FitTrack: kod za promjenu lozinke";
     public const string TrainerVerifiedSubject = "FitTrack: vaš trenerski račun je verifikovan";
     public const string TrainerRejectedSubject = "FitTrack: zahtjev za trenerski račun je odbijen";
+    public const string PaymentReceiptSubject = "FitTrack: potvrda o plaćanju";
 
     public static string PasswordResetBody(string firstName, string code, int expiryMinutes) =>
         $"""
@@ -38,5 +39,17 @@ public static class EmailTexts
 
         Razlog:
         {reason}
+        """;
+
+    public static string PaymentReceiptBody(string firstName, string planName, decimal amount, string currencyLabel, DateTime paidAtUtc) =>
+        $"""
+        Pozdrav {firstName},
+
+        Primili smo vaše plaćanje ({paidAtUtc.ToString(DateFormat, CultureInfo.InvariantCulture)}).
+
+        Plan: {planName}
+        Iznos: {amount.ToString("0.00", CultureInfo.InvariantCulture)} {currencyLabel}
+
+        Trener će uskoro pregledati vaš zahtjev.
         """;
 }

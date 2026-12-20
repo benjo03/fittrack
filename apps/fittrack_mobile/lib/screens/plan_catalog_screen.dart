@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:fittrack_shared/fittrack_shared.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../payments/payment_sheet.dart';
 import '../widgets/catalog_filter_sheet.dart';
 import '../widgets/catalog_plan_card.dart';
 import '../widgets/load_error_view.dart';
@@ -16,11 +17,15 @@ class PlanCatalogScreen extends StatefulWidget {
     required this.catalog,
     required this.exercises,
     required this.splitTypes,
+    this.presentPaymentSheet = presentStripePaymentSheet,
   });
 
   final PlanCatalogService catalog;
   final ExerciseService exercises;
   final ReferenceDataService splitTypes;
+
+  /// Handed to the details page. Tests pass a fake.
+  final PaymentSheetPresenter presentPaymentSheet;
 
   @override
   State<PlanCatalogScreen> createState() => _PlanCatalogScreenState();
@@ -53,16 +58,22 @@ class _PlanCatalogScreenState extends State<PlanCatalogScreen> {
   void initState() {
     super.initState();
     _scroll.addListener(_onScroll);
+    widget.catalog.paymentsCompleted.addListener(_onPaymentCompleted);
     _load(reset: true);
   }
 
   @override
   void dispose() {
+    widget.catalog.paymentsCompleted.removeListener(_onPaymentCompleted);
     _searchTimer?.cancel();
     _search.dispose();
     _scroll.dispose();
     super.dispose();
   }
+
+  /// A payment was confirmed on a details page: the cards read their paid
+  /// state again.
+  void _onPaymentCompleted() => _load(reset: true);
 
   void _onScroll() {
     if (_scroll.hasClients &&
@@ -153,6 +164,7 @@ class _PlanCatalogScreenState extends State<PlanCatalogScreen> {
           planId: plan.id,
           trainerId: plan.trainerId,
           title: plan.name,
+          presentPaymentSheet: widget.presentPaymentSheet,
         ),
       ),
     );

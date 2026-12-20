@@ -10,11 +10,11 @@ public static class PlanMappings
 {
     public static double? RoundRating(double average) => Math.Round(average, PlanLimits.RatingDecimals);
 
-    public static PlanResponse ToFullResponse(Plan plan, PlanRating rating, int activeClientCount) =>
-        ToResponse(plan, rating, activeClientCount, isPreview: false, ToFullWorkouts(plan));
+    public static PlanResponse ToFullResponse(Plan plan, PlanRating rating, int activeClientCount, bool isPaid) =>
+        ToResponse(plan, rating, activeClientCount, isPaid, isPreview: false, ToFullWorkouts(plan));
 
-    public static PlanResponse ToPreviewResponse(Plan plan, PlanRating rating, IReadOnlyList<PlanWorkoutResponse> workouts) =>
-        ToResponse(plan, rating, activeClientCount: null, isPreview: true, workouts);
+    public static PlanResponse ToPreviewResponse(Plan plan, PlanRating rating, bool isPaid, IReadOnlyList<PlanWorkoutResponse> workouts) =>
+        ToResponse(plan, rating, activeClientCount: null, isPaid, isPreview: true, workouts);
 
     public static PlanWorkoutResponse ToPreviewWorkout(int id, string name, int order, IReadOnlyList<PlanExerciseResponse> exercises) =>
         new(id, name, order, exercises.Count, exercises);
@@ -27,6 +27,7 @@ public static class PlanMappings
         Plan plan,
         PlanRating rating,
         int? activeClientCount,
+        bool isPaid,
         bool isPreview,
         IReadOnlyList<PlanWorkoutResponse> workouts) => new(
         plan.Id,
@@ -43,6 +44,7 @@ public static class PlanMappings
         isPreview,
         rating.Average,
         rating.Count,
+        isPaid,
         activeClientCount,
         plan.CreatedAt,
         workouts);

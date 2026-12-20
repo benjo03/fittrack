@@ -6,7 +6,7 @@ namespace FitTrack.Api.Dtos.Plans;
 // its Exercises with their sets. Everyone else gets a preview (IsPreview = true): each workout has only its
 // name, ExerciseCount and its exercises (name, muscle group, image) without sets: Sets is null, so no reps, RIR or
 // set types are sent. ActiveClientCount (open purchases) is only filled in the full view. ImageUrl is null: plans
-// have no image upload yet. TrainerId is only for calls to the trainer profile and is never shown.
+// have no image upload yet. IsPaid is true for a client who has paid an open purchase of this plan. TrainerId is only for calls to the trainer profile and is never shown.
 public sealed record PlanResponse(
     int Id,
     string Name,
@@ -22,6 +22,7 @@ public sealed record PlanResponse(
     bool IsPreview,
     double? AverageRating,
     int ReviewCount,
+    bool IsPaid,
     int? ActiveClientCount,
     DateTime CreatedAt,
     IReadOnlyList<PlanWorkoutResponse> Workouts);

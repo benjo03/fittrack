@@ -474,6 +474,7 @@ namespace FitTrack.Api.Data.Migrations
                         .HasColumnType("datetime2");
 
                     b.Property<int>("Status")
+                        .IsConcurrencyToken()
                         .HasColumnType("int");
 
                     b.HasKey("Id");
@@ -483,6 +484,10 @@ namespace FitTrack.Api.Data.Migrations
                     b.HasIndex("ExternalPaymentId")
                         .IsUnique()
                         .HasFilter("[ExternalPaymentId] IS NOT NULL");
+
+                    b.HasIndex(new[] { "ClientPlanId" }, "UX_Payments_ClientPlanId_Open")
+                        .IsUnique()
+                        .HasFilter("[Status] IN (0, 1)");
 
                     b.ToTable("Payments", (string)null);
                 });

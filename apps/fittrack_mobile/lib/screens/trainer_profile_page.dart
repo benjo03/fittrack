@@ -42,8 +42,19 @@ class _TrainerProfilePageState extends State<TrainerProfilePage> {
   @override
   void initState() {
     super.initState();
+    widget.catalog.paymentsCompleted.addListener(_onPaymentCompleted);
     _load(reset: true);
   }
+
+  @override
+  void dispose() {
+    widget.catalog.paymentsCompleted.removeListener(_onPaymentCompleted);
+    super.dispose();
+  }
+
+  /// A payment was confirmed on a details page: the cards read their paid
+  /// state again.
+  void _onPaymentCompleted() => _load(reset: true);
 
   /// The first load fetches the profile and the first page of plans in
   /// parallel; later loads only add the next page.

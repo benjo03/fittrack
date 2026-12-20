@@ -1,7 +1,7 @@
 import '../validation/plan_validators.dart';
 
-/// The one place that decides how a price is written. Step 3.4 decides whether
-/// the label stays KM (BAM) or becomes EUR.
+/// The one place that decides how a price is written. The API charges in BAM
+/// (`PAYMENT_CURRENCY` in `.env`); the app shows it as KM.
 abstract final class PriceFormat {
   static const currencyLabel = 'KM';
 

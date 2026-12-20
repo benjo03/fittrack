@@ -108,6 +108,7 @@ public class DataModelTests
         Assert.Equal("[Status] = 0", FilterOf<TrainerVerification>("UX_TrainerVerifications_TrainerId_Pending"));
         Assert.Equal("[IsCurrent] = 1", FilterOf<UserGoal>("IX_UserGoals_UserId"));
         Assert.Equal("[ExternalPaymentId] IS NOT NULL", FilterOf<Payment>("IX_Payments_ExternalPaymentId"));
+        Assert.Equal("[Status] IN (0, 1)", FilterOf<Payment>("UX_Payments_ClientPlanId_Open"));
     }
 
     [Fact]
@@ -138,6 +139,15 @@ public class DataModelTests
         Assert.True(HasUnique<User>(nameof(User.Email)));
         Assert.True(HasUnique<HealthLog>(nameof(HealthLog.UserId), nameof(HealthLog.Date)));
         Assert.True(HasUnique<Review>(nameof(Review.ClientPlanId)));
+    }
+
+    [Fact]
+    public void The_payment_status_is_a_concurrency_token_so_a_payment_completes_only_once()
+    {
+        using var context = CreateContext();
+        var model = DesignTimeModel(context);
+
+        Assert.True(Entity<Payment>(model).FindProperty(nameof(Payment.Status))!.IsConcurrencyToken);
     }
 
     [Fact]

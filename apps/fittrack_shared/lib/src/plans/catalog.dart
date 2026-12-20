@@ -105,6 +105,7 @@ class CatalogPlan {
     required this.workoutCount,
     required this.averageRating,
     required this.reviewCount,
+    this.isPaid = false,
   });
 
   factory CatalogPlan.fromJson(Map<String, dynamic> json) => CatalogPlan(
@@ -119,6 +120,7 @@ class CatalogPlan {
     workoutCount: json['workoutCount'] as int,
     averageRating: (json['averageRating'] as num?)?.toDouble(),
     reviewCount: json['reviewCount'] as int,
+    isPaid: json['isPaid'] as bool,
   );
 
   /// Used only in calls to the API, never shown.
@@ -135,6 +137,9 @@ class CatalogPlan {
   final int workoutCount;
   final double? averageRating;
   final int reviewCount;
+
+  /// True when the client has paid an open purchase of this plan.
+  final bool isPaid;
 }
 
 /// One set as a client may see it. The API sends sets only to the owner of the
@@ -215,6 +220,7 @@ class PlanDetails {
     required this.trainerName,
     required this.averageRating,
     required this.reviewCount,
+    this.isPaid = false,
     required this.workouts,
   });
 
@@ -228,6 +234,7 @@ class PlanDetails {
     trainerName: json['trainerName'] as String,
     averageRating: (json['averageRating'] as num?)?.toDouble(),
     reviewCount: json['reviewCount'] as int,
+    isPaid: json['isPaid'] as bool,
     workouts: (json['workouts'] as List)
         .cast<Map<String, dynamic>>()
         .map(PlanDetailsWorkout.fromJson)
@@ -245,6 +252,9 @@ class PlanDetails {
   final String trainerName;
   final double? averageRating;
   final int reviewCount;
+
+  /// True when the client has paid an open purchase of this plan.
+  final bool isPaid;
   final List<PlanDetailsWorkout> workouts;
 }
 

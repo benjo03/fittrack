@@ -1,6 +1,7 @@
 import 'package:fittrack_shared/fittrack_shared.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../payments/payment_sheet.dart';
 import '../widgets/load_error_view.dart';
 import '../widgets/rating_line.dart';
 import 'trainer_profile_page.dart';
@@ -15,6 +16,7 @@ class PlanDetailsPage extends StatefulWidget {
     required this.planId,
     required this.trainerId,
     required this.title,
+    this.presentPaymentSheet = presentStripePaymentSheet,
   });
 
   final PlanCatalogService catalog;
@@ -25,6 +27,9 @@ class PlanDetailsPage extends StatefulWidget {
   final int trainerId;
   final String title;
 
+  /// Shows the Stripe payment sheet. Tests pass a fake.
+  final PaymentSheetPresenter presentPaymentSheet;
+
   @override
   State<PlanDetailsPage> createState() => _PlanDetailsPageState();
 }
@@ -33,6 +38,7 @@ class _PlanDetailsPageState extends State<PlanDetailsPage> {
   PlanDetails? _plan;
   TrainerProfile? _trainer;
   String? _error;
+  bool _isBuying = false;
 
   @override
   void initState() {
@@ -69,6 +75,76 @@ class _PlanDetailsPageState extends State<PlanDetailsPage> {
     }
   }
 
+  /// Reads the plan again without the spinner, so the paid state shows up.
+  Future<void> _reloadPlan() async {
+    try {
+      final plan = await widget.catalog.details(widget.planId);
+      if (mounted) {
+        setState(() => _plan = plan);
+      }
+    } on ApiException {
+      // The old details stay on screen; the next open reads them again.
+    }
+  }
+
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  /// The server decides the price and confirms the payment; the app only asks
+  /// to buy, shows the payment sheet and then asks the server to check.
+  Future<void> _buy(PlanDetails plan) async {
+    final confirmed = await showConfirmDialog(
+      context,
+      title: 'Kupovina plana',
+      message:
+          'Kupujete plan „${plan.name}“ za ${PriceFormat.format(plan.price)}. '
+          'Plaćanje se obavlja karticom. Nastaviti?',
+      confirmLabel: 'Kupi',
+    );
+    if (!confirmed || !mounted) {
+      return;
+    }
+
+    setState(() => _isBuying = true);
+    try {
+      final session = await widget.catalog.purchase(widget.planId);
+      final outcome = await widget.presentPaymentSheet(session);
+      if (outcome == PaymentSheetOutcome.cancelled) {
+        if (mounted) {
+          _showMessage('Plaćanje je otkazano. Plan nije kupljen.');
+        }
+        return;
+      }
+
+      final status = await widget.catalog.verifyPayment(session.paymentId);
+      if (!mounted) {
+        return;
+      }
+      _showMessage(
+        status.isPaid
+            ? 'Plaćanje je uspješno. Trener će pregledati vaš zahtjev.'
+            : 'Plaćanje još nije potvrđeno. Pokušajte ponovo za nekoliko '
+                  'trenutaka.',
+      );
+    } on ApiException catch (error) {
+      if (mounted) {
+        _showMessage(error.message);
+      }
+    } on PaymentSheetFailure catch (error) {
+      if (mounted) {
+        _showMessage(error.message);
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isBuying = false);
+      }
+      await _reloadPlan();
+    }
+  }
+
   void _openTrainer() {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
@@ -85,15 +161,70 @@ class _PlanDetailsPageState extends State<PlanDetailsPage> {
   Widget build(BuildContext context) {
     final plan = _plan;
 
-    return Scaffold(
-      appBar: PageAppBar(title: widget.title),
-      body: SafeArea(
-        child: plan != null
-            ? _buildDetails(Theme.of(context), plan)
-            : _error != null
-            ? LoadErrorView(message: _error!, onRetry: _load)
-            : const Center(child: CircularProgressIndicator()),
+    return PopScope(
+      canPop: !_isBuying,
+      child: Scaffold(
+        appBar: PageAppBar(
+          title: widget.title,
+          blockedReason: _isBuying ? 'Plaćanje je u toku.' : null,
+        ),
+        body: SafeArea(
+          child: plan != null
+              ? _buildDetails(Theme.of(context), plan)
+              : _error != null
+              ? LoadErrorView(message: _error!, onRetry: _load)
+              : const Center(child: CircularProgressIndicator()),
+        ),
+        bottomNavigationBar: plan == null
+            ? null
+            : SafeArea(child: _buildPurchaseBar(Theme.of(context), plan)),
       ),
+    );
+  }
+
+  /// "Plaćeno" once the server has confirmed the payment, otherwise the buy
+  /// button. The button is disabled while a purchase is running.
+  Widget _buildPurchaseBar(ThemeData theme, PlanDetails plan) {
+    final Widget content;
+    if (plan.isPaid) {
+      content = Row(
+        children: [
+          Icon(Icons.check_circle, color: theme.colorScheme.primary),
+          const SizedBox(width: 8),
+          Expanded(child: Text('Plaćeno', style: theme.textTheme.titleMedium)),
+        ],
+      );
+    } else {
+      content = Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          FilledButton(
+            onPressed: _isBuying ? null : () => _buy(plan),
+            child: _isBuying
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : Text('Kupi plan · ${PriceFormat.format(plan.price)}'),
+          ),
+          if (_isBuying)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                'Plaćanje je u toku. Sačekajte završetak.',
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodySmall,
+              ),
+            ),
+        ],
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+      child: content,
     );
   }
 
@@ -161,7 +292,10 @@ class _PlanDetailsPageState extends State<PlanDetailsPage> {
           Padding(
             padding: const EdgeInsets.only(top: 8),
             child: Text(
-              'Serije i ponavljanja vidljivi su nakon kupovine plana.',
+              plan.isPaid
+                  ? 'Serije i ponavljanja vidljivi su nakon što trener '
+                        'potvrdi vaš zahtjev.'
+                  : 'Serije i ponavljanja vidljivi su nakon kupovine plana.',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),

@@ -2,12 +2,13 @@ using FitTrack.Api.Constants;
 using FitTrack.Api.Data;
 using FitTrack.Api.Dtos.Common;
 using FitTrack.Api.Dtos.Plans;
+using FitTrack.Api.Services.CurrentUser;
 using Microsoft.EntityFrameworkCore;
 
 namespace FitTrack.Api.Services.Plans;
 
 // The client catalog: published plans of active trainers. Filtering, sorting and paging all run in the database.
-public sealed class PlanCatalogService(FitTrackDbContext context) : IPlanCatalogService
+public sealed class PlanCatalogService(FitTrackDbContext context, ICurrentUserService currentUser) : IPlanCatalogService
 {
     public async Task<PagedResult<CatalogPlanResponse>> ListAsync(
         PagedRequest paging,
@@ -89,6 +90,9 @@ public sealed class PlanCatalogService(FitTrackDbContext context) : IPlanCatalog
                 item.Plan.CreatedAt))
             .ToPagedResultAsync(paging, cancellationToken);
 
+        var paidPlanIds = await PlanQueries.PaidPlanIdsAsync(
+            context, currentUser.UserId, page.Items.Select(row => row.Id).ToList(), cancellationToken);
+
         return new PagedResult<CatalogPlanResponse>
         {
             Items = page.Items
@@ -105,6 +109,7 @@ public sealed class PlanCatalogService(FitTrackDbContext context) : IPlanCatalog
                     row.WorkoutCount,
                     row.Average is { } average ? PlanMappings.RoundRating(average) : null,
                     row.ReviewCount,
+                    paidPlanIds.Contains(row.Id),
                     row.CreatedAt))
                 .ToList(),
             Page = page.Page,

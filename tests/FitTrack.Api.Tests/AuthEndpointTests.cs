@@ -340,6 +340,6 @@ public class AuthEndpointTests
             .Where(method => method.GetCustomAttribute<AllowAnonymousAttribute>() is not null)
             .Select(method => method.Name)
             .Order();
-        Assert.Equal(["ForgotPassword", "Login", "RegisterClient", "RegisterTrainer", "ResetPassword"], anonymous);
+        Assert.Equal(["ForgotPassword", "Login", "Receive", "RegisterClient", "RegisterTrainer", "ResetPassword"], anonymous);
     }
 }

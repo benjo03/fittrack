@@ -4,6 +4,7 @@ using FitTrack.Api.Services.Auth;
 using FitTrack.Api.Services.CurrentUser;
 using FitTrack.Api.Services.Exercises;
 using FitTrack.Api.Services.Messaging;
+using FitTrack.Api.Services.Payments;
 using FitTrack.Api.Services.Plans;
 using FitTrack.Api.Services.Recommender;
 using FitTrack.Api.Services.ReferenceData;
@@ -40,6 +41,7 @@ public static class ApiRegistration
         services.AddFitTrackExercises();
         services.AddFitTrackVerification();
         services.AddFitTrackPlans();
+        services.AddFitTrackPayments();
         AddControllersWithValidation(services);
 
         services.AddCors();

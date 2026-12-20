@@ -22,6 +22,7 @@ export 'src/localization/app_localization.dart';
 export 'src/models/auth_response.dart';
 export 'src/models/registration.dart';
 export 'src/models/user.dart';
+export 'src/payments/purchase.dart';
 export 'src/plans/catalog.dart';
 export 'src/plans/plan.dart';
 export 'src/plans/plan_catalog_service.dart';

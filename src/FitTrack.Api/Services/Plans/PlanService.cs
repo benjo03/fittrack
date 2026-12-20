@@ -214,6 +214,7 @@ public sealed class PlanService(
             .Include(item => item.SplitType)
             .SingleAsync(item => item.Id == id, cancellationToken);
         var rating = (await PlanQueries.RatingsAsync(context, [id], cancellationToken)).GetValueOrDefault(id);
+        var isPaid = (await PlanQueries.PaidPlanIdsAsync(context, currentUser.UserId, [id], cancellationToken)).Contains(id);
 
         if (!full)
         {
@@ -246,6 +247,7 @@ public sealed class PlanService(
             return PlanMappings.ToPreviewResponse(
                 plan,
                 rating,
+                isPaid,
                 previews
                     .Select(workout => PlanMappings.ToPreviewWorkout(
                         workout.Id,
@@ -267,7 +269,7 @@ public sealed class PlanService(
             .ToListAsync(cancellationToken);
         var active = (await PlanQueries.ActiveClientCountsAsync(context, [id], cancellationToken)).GetValueOrDefault(id);
 
-        return PlanMappings.ToFullResponse(plan, rating, active);
+        return PlanMappings.ToFullResponse(plan, rating, active, isPaid);
     }
 
     private async Task<Plan> FindOwnedAsync(int id, CancellationToken cancellationToken)

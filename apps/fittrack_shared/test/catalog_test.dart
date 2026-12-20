@@ -201,6 +201,7 @@ void main() {
       'workoutCount': 3,
       'averageRating': null,
       'reviewCount': 0,
+      'isPaid': false,
       'createdAt': '2026-12-20T10:00:00Z',
     };
 
@@ -260,6 +261,91 @@ void main() {
       expect(exercise.muscleGroupName, 'Grudi');
       expect(exercise.imageUrl, isNotNull);
       expect(exercise.sets, isNull);
+    });
+
+    test('the cards and the details carry the paid flag', () async {
+      final cards = serviceAnswering({
+        'items': [
+          {...cardJson, 'isPaid': true},
+        ],
+        'page': 1,
+        'pageSize': 10,
+        'totalCount': 1,
+        'totalPages': 1,
+      });
+      final page = await cards.list(page: 1, pageSize: 10);
+      expect(page.items.single.isPaid, isTrue);
+
+      final details = await serviceAnswering({
+        ...cardJson,
+        'isPaid': true,
+        'workouts': <Object>[],
+      }).details(4);
+      expect(details.isPaid, isTrue);
+    });
+
+    test(
+      'a purchase sends only the plan and reads the payment sheet data',
+      () async {
+        final service = serviceAnswering({
+          'clientPlanId': 11,
+          'paymentId': 12,
+          'clientSecret': 'secret-value',
+          'publishableKey': 'pk_test_x',
+          'amount': 29.9,
+          'currency': 'bam',
+        });
+
+        final session = await service.purchase(4);
+
+        final request = requests.single as http.Request;
+        expect(request.method, 'POST');
+        expect(request.url.path, '/client-plans');
+        expect(jsonDecode(request.body), {'planId': 4});
+        expect(session.paymentId, 12);
+        expect(session.clientSecret, 'secret-value');
+        expect(session.publishableKey, 'pk_test_x');
+        expect(session.amount, 29.9);
+      },
+    );
+
+    test('verifying a payment posts to its verify route', () async {
+      final service = serviceAnswering({
+        'paymentId': 12,
+        'clientPlanId': 11,
+        'status': 'Completed',
+        'isPaid': true,
+      });
+
+      final result = await service.verifyPayment(12);
+
+      expect(requests.single.method, 'POST');
+      expect(requests.single.url.path, '/payments/12/verify');
+      expect(result.isPaid, isTrue);
+      expect(result.status, 'Completed');
+    });
+
+    test('only a paid verify tells the plan lists to read again', () async {
+      final unpaid = serviceAnswering({
+        'paymentId': 12,
+        'clientPlanId': 11,
+        'status': 'Pending',
+        'isPaid': false,
+      });
+      var notified = 0;
+      unpaid.paymentsCompleted.addListener(() => notified++);
+      await unpaid.verifyPayment(12);
+      expect(notified, 0);
+
+      final paid = serviceAnswering({
+        'paymentId': 12,
+        'clientPlanId': 11,
+        'status': 'Completed',
+        'isPaid': true,
+      });
+      paid.paymentsCompleted.addListener(() => notified++);
+      await paid.verifyPayment(12);
+      expect(notified, 1);
     });
 
     test('sets are read with the range and the warm-up flag', () {

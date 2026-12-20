@@ -1,5 +1,6 @@
 package ba.fittrack.mobile
 
-import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.android.FlutterFragmentActivity
 
-class MainActivity : FlutterActivity()
+// The Stripe payment sheet needs a fragment activity.
+class MainActivity : FlutterFragmentActivity()

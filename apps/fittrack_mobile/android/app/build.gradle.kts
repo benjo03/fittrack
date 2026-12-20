@@ -27,6 +27,7 @@ android {
             // The seminar build is installed directly and is not published to a store,
             // so it is signed with the debug key.
             signingConfig = signingConfigs.getByName("debug")
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
 }
