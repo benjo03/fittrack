@@ -24,6 +24,7 @@ Status: `todo`, `in progress`, `done`, `cut`. A step is `done` only after build,
 | 3.3 | Mobile plan catalog and details | H, F | todo | | |
 | 3.4 | Payments with Stripe behind IPaymentService | J, I, E | todo | | Check the BAM currency in the Stripe test dashboard first, otherwise use EUR. `ClientPlan` has no price column: the charged price must be stored in `Payment.Amount` (copied from `Plan.Price` at purchase), so a later price edit of the plan (allowed in 3.1, also with active purchases) never changes past purchases and refunds use the charged amount. Confirm the minimum plan price (`PlanLimits.MinPrice`, 2.00) against the Stripe minimum |
 | 3.5 | ClientPlan state machine, cancel and refund | I, J, F, G | todo | | Deactivating a client (2.3) does not look at the client's ClientPlans yet: a rule is needed for a deactivated client with an active or paid plan |
+| 3.6 | Client's own plans | C, D, E, F, H | todo | | Voluntary extra, not required by the syllabus (decided 2026-12-20). Depends on 3.2 and 3.5; 5.1 depends on it. First thing dropped from Phases 1 to 8 if the overrun (now 3.5 days) becomes a problem. Admin cannot read personal plans; cap of 20 per client |
 | 4.1 | Notifications with SignalR | K, C, E | todo | | |
 | 4.2 | Chat | E, K, D | todo | | |
 | 4.3 | News | K, G, F | todo | | |

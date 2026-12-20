@@ -72,7 +72,7 @@ All FKs configured in EF configurations, `DeleteBehavior.Restrict` unless a casc
 |---|---|---|
 | 1 | Users | Username (unique), Email (unique), PasswordHash, PasswordSalt, FirstName, LastName, PhoneNumber, RoleId, Gender, DateOfBirth, **HeightCm**, Bio, ProfileImagePath, TokenVersion, IsActive, CreatedAt |
 | 2 | TrainerVerifications | TrainerId, Status (Pending/Verified/Rejected), SubmittedAt, ReviewedById, ReviewedAt, RejectionReason |
-| 3 | Plans | TrainerId, Name, Description, SplitTypeId, DurationWeeks, Price, ImagePath, IsTemplate, SourcePlanId (self FK, personal copy), IsPublished, IsDeleted, CreatedAt |
+| 3 | Plans | TrainerId (nullable since 3.6), OwnerClientId (nullable, added in 3.6), Name, Description, SplitTypeId, DurationWeeks (nullable since 3.6), Price, ImagePath, IsTemplate, SourcePlanId (self FK, personal copy), IsPublished, IsDeleted, CreatedAt |
 | 4 | PlanWorkouts | PlanId, Name, Order |
 | 5 | PlanExercises | PlanWorkoutId, ExerciseId, Order |
 | 6 | PlanExerciseSets | PlanExerciseId, Order, **SetType**, TargetReps (one number, per side when unilateral), TargetRir, **IsUnilateral** |
@@ -100,6 +100,7 @@ The 10-table minimum is met twice over even if borderline tables (PlanExerciseSe
 ### Model decisions
 
 - Trainer edits a client's plan on a **personal copy**: when a ClientPlan is confirmed, the catalog plan is deep-copied into a new Plan (`IsTemplate = false`, `SourcePlanId` = original) and linked as `PersonalPlanId`. Edits never touch the catalog plan.
+- A client's **own plan** (step 3.6) is a Plan with `TrainerId = null` and `OwnerClientId` = the client. It is never a template, never published, has price 0 and no ClientPlan. The check constraint `CK_Plans_Owner` allows exactly two shapes: a trainer plan (`TrainerId` set, `OwnerClientId` null, `DurationWeeks` set) or an own plan (`TrainerId` null, `OwnerClientId` set, `IsTemplate = 0`, `IsPublished = 0`, `Price = 0`, `SourcePlanId` null). A workout starts from it through `WorkoutLog.PlanWorkoutId` with `ClientPlanId` null.
 - Logout invalidation: `TokenVersion` on Users, written into the JWT; logout increments it; each request compares it through `IMemoryCache`.
 - The set entity is named `WorkoutSet` (table `WorkoutSets`), not `Set`, to avoid a clash with `DbContext.Set<T>()`.
 - Unilateral: `Reps` is used when not unilateral, `RepsLeft`/`RepsRight` when unilateral. Weight is one value per set. Volume = weight x (RepsLeft + RepsRight). Records use the best single side.
@@ -214,7 +215,7 @@ Everything later steps rely on: compose, config, layering, full data model, auth
 - Done when: rejecting without reason is refused by the server; verified trainer can create plans afterwards; email received.
 - Verify: unit tests for allowed and forbidden transitions, endpoint calls, desktop check.
 
-### Phase 3: Plans and purchase (5 days)
+### Phase 3: Plans, purchase and own plans (6.25 days)
 
 **3.1 Plans API** (0.5 day)
 - Goal: trainers create and maintain plans.
@@ -261,6 +262,15 @@ Everything later steps rely on: compose, config, layering, full data model, auth
 - Done when: reject refunds in Stripe and shows Cancelled; forbidden transitions return 400 with a clear message.
 - Verify: unit tests for the transition table, Stripe dashboard refund, manual checks on both apps.
 
+**3.6 Client's own plans** (1.25 days, added 2026-12-20, **voluntary extra: not required by the syllabus**)
+- Goal: a client builds personal plans for themselves, never in the marketplace, with no price and no publishing.
+- Backend: migration making `Plan.TrainerId` nullable, adding `Plan.OwnerClientId` (nullable FK to Users, restrict, indexed) and making `DurationWeeks` nullable; check constraint `CK_Plans_Owner` as in the model decisions (a trainer plan has a trainer and a duration, an own plan has an owner and is never a template, never published, price 0). `PersonalPlansController` (`/personal-plans`, role Client only) and `IPersonalPlanService`: create, list (paged, search), get, update and delete of the client's own plans, owner is always the token user, another client's plan is 404. The nested request, validation and ordering of 3.1 are reused through one shared mapper; no price, no publish, no verified-trainer guard. Exercises: catalog exercises and the client's own custom exercises. Limits from `PlanLimits` plus `MaxPersonalPlans = 20` (the 21st is refused with a clear message). Delete is a soft delete, blocked with 409 while a WorkoutLog InProgress uses the plan. Admin cannot read personal plans: `GET /plans/{id}` and every Admin list keep returning only trainer plans (own plans are 404 for Admin).
+- Mobile: plan builder from 3.2 in personal mode (tab "Osnovno" has name, description and split type, and hides weeks, price and the publish switch; "Treninzi" is unchanged), `PersonalPlanService` in `fittrack_shared`; tab "Vlastiti" next to "Kupljeni" in "Moji planovi" (from 3.5) with search, "Novi plan", edit and delete with confirmation.
+- Checklist: C (migration, constraint), D, E (ownership), F, H
+- Done when: a client creates, edits and deletes an own plan; it appears in no catalog, trainer profile count, trainer or admin view.
+- Verify: tests for ownership, `CK_Plans_Owner` (both shapes and the forbidden ones), the 20-plan cap and **marketplace leak** (an own plan is absent from `/plan-catalog`, `/plans/{id}` for other clients, trainers and Admin, and from the trainer profile counts); manual AVD run.
+- Dependencies: 3.2, 3.5. If the overrun becomes a problem, 3.6 is the first thing dropped from Phases 1 to 8 (see section 5).
+
 ### Phase 4: Notifications, chat, news (2.5 days)
 
 **4.1 Notifications with SignalR** (1 day)
@@ -294,14 +304,14 @@ Includes the base of should-have 1 (StartedAt/EndedAt, statuses, one active work
 
 **5.1 Workouts API** (1 day)
 - Goal: server side of an active workout.
-- Backend: start (empty or from a plan workout of a Confirmed ClientPlan; the plan set targets, including `TargetRepsMax`, are returned with the started workout; StartedAt = UtcNow; second active workout refused, unique index violation mapped to a conflict message), get active, add/remove/reorder exercises, add/update/remove sets, complete set (CompletedAt), finish (EndedAt validated: after StartedAt, not in the future, not before last set CompletedAt), discard (status, not delete), create custom exercise (visible only to its creator).
+- Backend: start (empty, or from a plan workout of a Confirmed ClientPlan, or from a plan workout of one of the client's own personal plans from 3.6 (`OwnerClientId` = token user, `ClientPlanId` stays null); a plan workout of anyone else's plan is refused; the plan set targets, including `TargetRepsMax`, are returned with the started workout; StartedAt = UtcNow; second active workout refused, unique index violation mapped to a conflict message), get active, add/remove/reorder exercises, add/update/remove sets, complete set (CompletedAt), finish (EndedAt validated: after StartedAt, not in the future, not before last set CompletedAt), discard (status, not delete), create custom exercise (visible only to its creator).
 - Checklist: D, E (ownership), F, I-like status rules
 - Done when: one active workout per user enforced by service and index; invalid EndedAt refused with clear messages.
 - Verify: unit tests for EndedAt rules and the single-active rule, endpoint calls.
 
 **5.2 Mobile active workout** (1 day)
 - Goal: client logs a workout on the phone.
-- Mobile: start from plan or empty, elapsed timer from StartedAt, set rows (weight, reps, RIR, complete checkbox) built on the shared set row from 3.2, plan targets shown as a range "8-12" when `TargetRepsMax` is set, add exercises including custom, local rest timer (no background notification), finish and discard with confirmation dialogs, resume active workout after app restart.
+- Mobile: start from plan or empty (the plan list has two sections: "Kupljeni" Confirmed plans and "Vlastiti" own plans), elapsed timer from StartedAt, set rows (weight, reps, RIR, complete checkbox) built on the shared set row from 3.2, plan targets shown as a range "8-12" when `TargetRepsMax` is set, add exercises including custom, local rest timer (no background notification), finish and discard with confirmation dialogs, resume active workout after app restart.
 - Checklist: F, H
 - Done when: a full workout is logged and finished on the AVD.
 - Verify: manual AVD run.
@@ -454,10 +464,11 @@ Includes the base of should-have 1 (StartedAt/EndedAt, statuses, one active work
 | 3.3 | 3.1, 1.8 | 3.2 |
 | 3.4 | 3.3 | 4.3 |
 | 3.5 | 3.4, 1.6 | 4.3 |
+| 3.6 | 3.2, 3.5 | 4.1, 4.3 |
 | 4.1 | 3.5, 2.3 | 4.3 |
 | 4.2 | 4.1 | 5.1 |
 | 4.3 | 2.1 | 3.4 to 4.2 |
-| 5.1 | 3.5, 2.2 | 4.2, 8.1 |
+| 5.1 | 3.5, 3.6, 2.2 | 4.2, 8.1 |
 | 5.2 | 5.1 | 6.1 API part, 8.1 |
 | 5.3 | 5.2 | 6.1 |
 | 6.1 | 1.8 | 5.x |
@@ -482,17 +493,18 @@ Parallel lanes in practice:
 | 0 Setup | 0.5 | 0.5 |
 | 1 Foundation | 5.75 | 6.25 |
 | 2 Admin core | 2.5 | 8.75 |
-| 3 Plans and purchase | 5.0 | 13.75 |
-| 4 Notifications, chat, news | 2.5 | 16.25 |
-| 5 Workout logging | 2.5 | 18.75 |
-| 6 Profile, health, recommender, charts | 3.5 | 22.25 |
-| 7 Trainer tools, reviews | 1.5 | 23.75 |
-| 8 Desktop reporting | 1.5 | **25.25 (MVS)** |
-| 9 Should-haves | 3.0 | 28.25 |
-| 10 Review and release | 5.0 to 7.0 | 33.25 to 35.25 |
+| 3 Plans, purchase and own plans (incl. 3.6, 1.25) | 6.25 | 15.0 |
+| 4 Notifications, chat, news | 2.5 | 17.5 |
+| 5 Workout logging | 2.5 | 20.0 |
+| 6 Profile, health, recommender, charts | 3.5 | 23.5 |
+| 7 Trainer tools, reviews | 1.5 | 25.0 |
+| 8 Desktop reporting | 1.5 | **26.5 (MVS)** |
+| 9 Should-haves | 3.0 | 29.5 |
+| 10 Review and release | 5.0 to 7.0 | 34.5 to 36.5 |
 
-**The full plan does not fit in 28 days, and since the ML.NET decision (2026-12-19) not even the MVS does.** Phases 0 to 8 plus the minimum 5 release days now come to 30.25 days, which is **2.25 days over the 28-day limit** (before: exactly 28). The overrun comes from step 1.9 (+0.25 day), the ML.NET recommender in 6.2 (+1 day) and the plan builder redesign in 3.2 and 3.2a (+1 day, decided 2026-12-20: rep ranges, tabs and compact set rows). The three should-have days do not fit at all.
-> **Overrun: 2.25 days.** It must be absorbed by time saved in Phases 1 to 8 (steps that finish ahead of estimate), by the 1 to 2 day buffer, or by shortening Phase 10 to its 5-day minimum. Nothing in Phases 1 to 8 is cut, and the whole should-have block (Phase 9) is already beyond the cut line. If the overrun is still open after Phase 5, tell the professor or move the submission date before cutting any must-have.
+**The full plan does not fit in 28 days, and since the ML.NET decision (2026-12-19) not even the MVS does.** Phases 0 to 8 plus the minimum 5 release days now come to 31.5 days, which is **3.5 days over the 28-day limit** (before: exactly 28). The overrun comes from step 1.9 (+0.25 day), the ML.NET recommender in 6.2 (+1 day), the plan builder redesign in 3.2 and 3.2a (+1 day, decided 2026-12-20: rep ranges, tabs and compact set rows) and the client's own plans in step 3.6 (+1.25 days, decided 2026-12-20). The three should-have days do not fit at all.
+> **Overrun: 3.5 days.** It must be absorbed by time saved in Phases 1 to 8 (steps that finish ahead of estimate), by the 1 to 2 day buffer, or by shortening Phase 10 to its 5-day minimum. If the overrun is still open after Phase 5, tell the professor or move the submission date before cutting any must-have.
+> **Step 3.6 is a voluntary extra.** The syllabus does not require client-made plans. It was moved into Phase 3 (before 5.1) so that the workout start rule and the plan list in 5.1 and 5.2 are written once; its cost is 1.25 days because the start-from-own-plan work (about 0.25 day) is already counted inside 5.1 and 5.2. If the overrun becomes a problem, **3.6 is the first thing dropped from Phases 1 to 8**: 5.1 then starts only from empty or from a Confirmed ClientPlan, "Moji planovi" has no "Vlastiti" tab, and the overrun goes back to 2.25 days. Everything else in Phases 1 to 8 stays; the whole should-have block (Phase 9) is already beyond the cut line. If 3.6 is dropped after it was built, remove its migration columns in Phase 10 so no field lacks a function.
 
 > **CUT LINE (strict 28 days): between Phase 8 and Phase 9.**
 > Cut from the bottom, in this order: 9.5 warm-up marker, 9.4 PR detection, 9.3 previous performance, 9.2 unilateral sets, 9.1 forgotten-workout adjustment.
