@@ -271,7 +271,7 @@ Everything later steps rely on: compose, config, layering, full data model, auth
 - Verify: tests for ownership, `CK_Plans_Owner` (both shapes and the forbidden ones), the 20-plan cap and **marketplace leak** (an own plan is absent from `/plan-catalog`, `/plans/{id}` for other clients, trainers and Admin, and from the trainer profile counts); manual AVD run.
 - Dependencies: 3.2, 3.5. If the overrun becomes a problem, 3.6 is the first thing dropped from Phases 1 to 8 (see section 5).
 
-### Phase 4: Notifications, chat, news (2.5 days)
+### Phase 4: Notifications, chat, news (3.0 days)
 
 **4.1 Notifications with SignalR** (1 day)
 - Goal: read/unread notifications for every relevant event, refreshed live.
@@ -281,9 +281,21 @@ Everything later steps rely on: compose, config, layering, full data model, auth
 - Done when: trainer confirms on one emulator and the client badge updates without refresh.
 - Verify: two clients side by side; endpoint calls.
 
+**4.1a Notification links** (0.5 day, added 2026-12-20, **not required by the syllabus**: checklist K asks for notifications, not for navigation from them)
+- Goal: tapping a notification opens the screen it is about and singles out the item.
+- Backend: **one migration is needed** (`AddNotificationTargetId`): a nullable int `TargetId` on `Notifications`, with no foreign key because what it points at depends on the notification type. It is returned in `NotificationResponse`. `INotificationService.Stage` gets an optional target id and the existing events pass it: the ClientPlan id for purchase, payment, confirm, reject, cancel and refund; the TrainerVerification id for the admin event "Novi trener čeka verifikaciju."; none for the verification result. Rows written before this step have no target and just open the screen without singling anything out.
+- Shared (`fittrack_shared`): one generic resolver from notification type plus target id to a destination, used by both apps. Step 4.2 reuses it unchanged for "new message" (target id = the ClientPlan of the conversation). Tapping marks the notification as read first, then navigates.
+- Destinations: admin, "Novi trener čeka verifikaciju." opens "Verifikacija trenera" with that request selected or highlighted. Trainer, a new paid request opens "Zahtjevi" on that request; the verification result opens the trainer's profile or home screen (the step plan picks one). Client, confirmed, rejected, cancelled, refunded and payment notifications open that plan in "Moji planovi".
+- A target that no longer exists (or is not the user's) shows a clear Bosnian message, not an error screen, and the list stays where it was. The existing ownership checks of the destination calls are not relaxed.
+- Open point for `/plan-step 4.1a`: how a screen singles out an item that is not on its first page (a get-by-id call or a filter). No endpoint beyond that is assumed.
+- Checklist: K, E (ownership of the destination), F
+- Done when: from the bell, each notification type listed above opens its screen with the item singled out, and a deleted or foreign target gives the message; the notification is read afterwards.
+- Verify: unit tests for the resolver and for `TargetId` in the DTO and the staged rows; migration applied on a database filled by the previous build; manual check on the emulator and the Windows desktop.
+- Dependencies: 4.1, 3.5, 2.3. Step 4.2 depends on it.
+
 **4.2 Chat** (1 day)
 - Goal: client and trainer talk in the context of a ClientPlan.
-- Backend: `ChatHub` checks that the user is the client or the plan's trainer; paged message history; mark as read; notification for a new message.
+- Backend: `ChatHub` checks that the user is the client or the plan's trainer; paged message history; mark as read; notification for a new message (type `NewMessage`, opened through the link logic of 4.1a).
 - Mobile: conversation list per ClientPlan with unread indicator, chat screen.
 - Checklist: E (hub membership), K, D
 - Done when: messages arrive live; a third user cannot join the conversation (hub rejects).
@@ -466,7 +478,8 @@ Includes the base of should-have 1 (StartedAt/EndedAt, statuses, one active work
 | 3.5 | 3.4, 1.6 | 4.3 |
 | 3.6 | 3.2, 3.5 | 4.1, 4.3 |
 | 4.1 | 3.5, 2.3 | 4.3 |
-| 4.2 | 4.1 | 5.1 |
+| 4.1a | 4.1, 3.5, 2.3 | 4.3 |
+| 4.2 | 4.1a | 5.1 |
 | 4.3 | 2.1 | 3.4 to 4.2 |
 | 5.1 | 3.5, 3.6, 2.2 | 4.2, 8.1 |
 | 5.2 | 5.1 | 6.1 API part, 8.1 |
@@ -494,17 +507,17 @@ Parallel lanes in practice:
 | 1 Foundation | 5.75 | 6.25 |
 | 2 Admin core | 2.5 | 8.75 |
 | 3 Plans, purchase and own plans (incl. 3.6, 1.25) | 6.25 | 15.0 |
-| 4 Notifications, chat, news | 2.5 | 17.5 |
-| 5 Workout logging | 2.5 | 20.0 |
-| 6 Profile, health, recommender, charts | 3.5 | 23.5 |
-| 7 Trainer tools, reviews | 1.5 | 25.0 |
-| 8 Desktop reporting | 1.5 | **26.5 (MVS)** |
-| 9 Should-haves | 3.0 | 29.5 |
-| 10 Review and release | 5.0 to 7.0 | 34.5 to 36.5 |
+| 4 Notifications, chat, news (incl. 4.1a, 0.5) | 3.0 | 18.0 |
+| 5 Workout logging | 2.5 | 20.5 |
+| 6 Profile, health, recommender, charts | 3.5 | 24.0 |
+| 7 Trainer tools, reviews | 1.5 | 25.5 |
+| 8 Desktop reporting | 1.5 | **27.0 (MVS)** |
+| 9 Should-haves | 3.0 | 30.0 |
+| 10 Review and release | 5.0 to 7.0 | 35.0 to 37.0 |
 
-**The full plan does not fit in 28 days, and since the ML.NET decision (2026-12-19) not even the MVS does.** Phases 0 to 8 plus the minimum 5 release days now come to 31.5 days, which is **3.5 days over the 28-day limit** (before: exactly 28). The overrun comes from step 1.9 (+0.25 day), the ML.NET recommender in 6.2 (+1 day), the plan builder redesign in 3.2 and 3.2a (+1 day, decided 2026-12-20: rep ranges, tabs and compact set rows) and the client's own plans in step 3.6 (+1.25 days, decided 2026-12-20). The three should-have days do not fit at all.
-> **Overrun: 3.5 days.** It must be absorbed by time saved in Phases 1 to 8 (steps that finish ahead of estimate), by the 1 to 2 day buffer, or by shortening Phase 10 to its 5-day minimum. If the overrun is still open after Phase 5, tell the professor or move the submission date before cutting any must-have.
-> **Step 3.6 is a voluntary extra.** The syllabus does not require client-made plans. It was moved into Phase 3 (before 5.1) so that the workout start rule and the plan list in 5.1 and 5.2 are written once; its cost is 1.25 days because the start-from-own-plan work (about 0.25 day) is already counted inside 5.1 and 5.2. If the overrun becomes a problem, **3.6 is the first thing dropped from Phases 1 to 8**: 5.1 then starts only from empty or from a Confirmed ClientPlan, "Moji planovi" has no "Vlastiti" tab, and the overrun goes back to 2.25 days. Everything else in Phases 1 to 8 stays; the whole should-have block (Phase 9) is already beyond the cut line. If 3.6 is dropped after it was built, remove its migration columns in Phase 10 so no field lacks a function.
+**The full plan does not fit in 28 days, and since the ML.NET decision (2026-12-19) not even the MVS does.** Phases 0 to 8 plus the minimum 5 release days now come to 32.0 days, which is **4.0 days over the 28-day limit** (before: exactly 28). The overrun comes from step 1.9 (+0.25 day), the ML.NET recommender in 6.2 (+1 day), the plan builder redesign in 3.2 and 3.2a (+1 day, decided 2026-12-20: rep ranges, tabs and compact set rows) the client's own plans in step 3.6 (+1.25 days, decided 2026-12-20) and the notification links in step 4.1a (+0.5 day, decided 2026-12-20). The three should-have days do not fit at all.
+> **Overrun: 4.0 days.** It must be absorbed by time saved in Phases 1 to 8 (steps that finish ahead of estimate), by the 1 to 2 day buffer, or by shortening Phase 10 to its 5-day minimum. If the overrun is still open after Phase 5, tell the professor or move the submission date before cutting any must-have.
+> **Step 3.6 is a voluntary extra.** The syllabus does not require client-made plans. It was moved into Phase 3 (before 5.1) so that the workout start rule and the plan list in 5.1 and 5.2 are written once; its cost is 1.25 days because the start-from-own-plan work (about 0.25 day) is already counted inside 5.1 and 5.2. If the overrun becomes a problem, **3.6 is the first thing dropped from Phases 1 to 8**: 5.1 then starts only from empty or from a Confirmed ClientPlan, "Moji planovi" has no "Vlastiti" tab, and the overrun goes back to 2.75 days. Step 4.1a is not required by the syllabus either: without it the overrun is 0.5 day smaller, and 4.2 would open the chat from a notification without a shared link logic. Everything else in Phases 1 to 8 stays; the whole should-have block (Phase 9) is already beyond the cut line. If 3.6 is dropped after it was built, remove its migration columns in Phase 10 so no field lacks a function.
 
 > **CUT LINE (strict 28 days): between Phase 8 and Phase 9.**
 > Cut from the bottom, in this order: 9.5 warm-up marker, 9.4 PR detection, 9.3 previous performance, 9.2 unilateral sets, 9.1 forgotten-workout adjustment.
