@@ -38,7 +38,7 @@ public static class ExerciseMappings
         isCustom ? createdById == userId : isAdmin;
 
     // The file name changes with every upload, so the address changes and clients drop their cached bytes.
-    private static string? ImageUrl(int id, string? imagePath) =>
+    public static string? ImageUrl(int id, string? imagePath) =>
         imagePath is null
             ? null
             : $"{ApiRoutes.Exercises}/{id}/{ImageConstants.ImageSuffix}?v={Path.GetFileNameWithoutExtension(imagePath)}";

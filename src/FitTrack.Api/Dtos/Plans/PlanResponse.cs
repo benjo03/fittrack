@@ -1,0 +1,49 @@
+using FitTrack.Api.Entities.Enums;
+
+namespace FitTrack.Api.Dtos.Plans;
+
+// One shape for both views of a plan. The owner and the admin get the full tree: every workout carries
+// its Exercises with their sets. Everyone else gets a preview (IsPreview = true): each workout has only its
+// name and ExerciseCount, Exercises is null and no sets, reps or exercise details are sent.
+// ActiveClientCount (open purchases) is only filled in the full view. ImageUrl is null: plans have no image upload yet.
+public sealed record PlanResponse(
+    int Id,
+    string Name,
+    string? Description,
+    int SplitTypeId,
+    string SplitTypeName,
+    int DurationWeeks,
+    decimal Price,
+    string? ImageUrl,
+    string TrainerName,
+    bool IsPublished,
+    bool IsPreview,
+    double? AverageRating,
+    int ReviewCount,
+    int? ActiveClientCount,
+    DateTime CreatedAt,
+    IReadOnlyList<PlanWorkoutResponse> Workouts);
+
+public sealed record PlanWorkoutResponse(
+    int Id,
+    string Name,
+    int Order,
+    int ExerciseCount,
+    IReadOnlyList<PlanExerciseResponse>? Exercises);
+
+public sealed record PlanExerciseResponse(
+    int Id,
+    int ExerciseId,
+    string ExerciseName,
+    string MuscleGroupName,
+    string? ExerciseImageUrl,
+    int Order,
+    IReadOnlyList<PlanSetResponse> Sets);
+
+public sealed record PlanSetResponse(
+    int Id,
+    int Order,
+    SetType SetType,
+    int TargetReps,
+    int? TargetRir,
+    bool IsUnilateral);

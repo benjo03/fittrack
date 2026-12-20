@@ -10,4 +10,6 @@ public static class ApiRoutes
     public const string Exercises = "/exercises";
     public const string TrainerVerifications = "/trainer-verifications";
     public const string Users = "/users";
+    public const string Plans = "/plans";
+    public const string PlanCatalog = "/plan-catalog";
 }

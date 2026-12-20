@@ -37,6 +37,9 @@ public static class ValidationResponses
         return new BadRequestObjectResult(problem);
     }
 
+    // Every segment of a nested path becomes camelCase: "Workouts[0].Exercises[1].ExerciseId" -> "workouts[0].exercises[1].exerciseId".
     private static string FieldName(string key) =>
-        key.Length == 0 ? "body" : JsonNamingPolicy.CamelCase.ConvertName(key);
+        key.Length == 0
+            ? "body"
+            : string.Join('.', key.Split('.').Select(segment => JsonNamingPolicy.CamelCase.ConvertName(segment)));
 }
