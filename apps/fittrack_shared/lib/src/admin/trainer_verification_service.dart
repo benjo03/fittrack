@@ -29,6 +29,10 @@ class TrainerVerificationService {
     return PagedResult.fromJson(json, TrainerVerification.fromJson);
   }
 
+  /// Throws [ApiException]; 404 when the request does not exist.
+  Future<TrainerVerification> details(int id) async =>
+      TrainerVerification.fromJson(await _client.getObject('$path/$id'));
+
   Future<TrainerVerification> verify(int id) async =>
       TrainerVerification.fromJson(
         await _client.postObject('$path/$id/verify', const {}),

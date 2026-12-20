@@ -26,6 +26,7 @@ export 'src/models/registration.dart';
 export 'src/models/user.dart';
 export 'src/notifications/app_notification.dart';
 export 'src/notifications/notification_center.dart';
+export 'src/notifications/notification_destination.dart';
 export 'src/notifications/notification_link.dart';
 export 'src/notifications/notification_service.dart';
 export 'src/payments/purchase.dart';

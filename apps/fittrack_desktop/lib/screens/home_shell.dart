@@ -56,6 +56,8 @@ class _HomeShellState extends State<HomeShell> {
     ),
   );
 
+  static const _verificationsIndex = 1;
+
   Widget _exercisesScreen({int? muscleGroupId, int? equipmentTypeId}) =>
       ExercisesScreen(
         service: _exercises,
@@ -138,7 +140,10 @@ class _HomeShellState extends State<HomeShell> {
   void _openNotifications() {
     _contentKey.currentState?.push(
       MaterialPageRoute<void>(
-        builder: (_) => NotificationsPage(center: _notifications),
+        builder: (_) => NotificationsPage(
+          center: _notifications,
+          onOpen: _openNotificationTarget,
+        ),
       ),
     );
   }
@@ -149,6 +154,59 @@ class _HomeShellState extends State<HomeShell> {
       MaterialPageRoute<void>(builder: (_) => _destinations[index].build()),
       (_) => false,
     );
+  }
+
+  // Shows the request a notification is about. A request that no longer exists
+  // gives a message on the notification list, which stays open.
+  Future<void> _openNotificationTarget(
+    BuildContext context,
+    AppNotification notification,
+  ) async {
+    final destination = NotificationDestinations.resolve(
+      notification,
+      AppRoles.admin,
+    );
+    if (destination?.screen != NotificationScreen.adminVerification) {
+      return;
+    }
+
+    final id = destination!.targetId;
+    if (id == null) {
+      _select(_verificationsIndex);
+      return;
+    }
+
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final request = await _verifications.details(id);
+      if (!mounted) {
+        return;
+      }
+      setState(() => _selected = _verificationsIndex);
+      unawaited(
+        _contentKey.currentState?.pushAndRemoveUntil(
+          MaterialPageRoute<void>(
+            builder: (_) => TrainerVerificationsScreen(
+              service: _verifications,
+              focus: request,
+            ),
+          ),
+          (_) => false,
+        ),
+      );
+    } on ApiException catch (error) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              NotificationDestinations.isMissingTarget(error)
+                  ? NotificationDestinations.missingTargetMessage
+                  : error.message,
+            ),
+          ),
+        );
+    }
   }
 
   Future<void> _logout() async {

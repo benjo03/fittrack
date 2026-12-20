@@ -78,6 +78,18 @@ void main() {
       expect(result.items.single.reviewedAt, DateTime.utc(2026, 12, 2, 9, 30));
     });
 
+    test('details reads one request by its id', () async {
+      final service = TrainerVerificationService(
+        clientAnswering(json(verificationJson)),
+      );
+
+      final request = await service.details(7);
+
+      expect(requests.single.method, 'GET');
+      expect(requests.single.url.path, '/trainer-verifications/7');
+      expect(request.username, isNotEmpty);
+    });
+
     test('reject sends the reason and verify posts to its route', () async {
       final service = TrainerVerificationService(
         clientAnswering(json(verificationJson)),

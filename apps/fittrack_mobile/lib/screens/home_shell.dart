@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'account_screen.dart';
 import 'client_home_screen.dart';
+import 'client_plan_details_page.dart';
 import 'client_plan_list_screen.dart';
 import 'my_plans_screen.dart';
 import 'plan_catalog_screen.dart';
@@ -84,6 +85,81 @@ class _HomeShellState extends State<HomeShell> {
   // read their lists again, like after a payment.
   void _onPurchaseChanged() => _catalog.paymentsCompleted.value++;
 
+  static List<_Tab> _tabsFor(String role) => [
+    _Tab.home,
+    if (role == AppRoles.trainer) ...[_Tab.plans, _Tab.requests],
+    if (role == AppRoles.client) ...[_Tab.catalog, _Tab.myPlans],
+    _Tab.account,
+  ];
+
+  // Opens what a notification is about: its tab first, so going back from the
+  // item ends there, then the item itself on top of the notification list. A
+  // purchase that is gone or not the user's gives a message and the list stays.
+  Future<void> _openNotificationTarget(
+    BuildContext context,
+    AppNotification notification,
+  ) async {
+    final role = widget.session.user?.role;
+    final destination = role == null
+        ? null
+        : NotificationDestinations.resolve(notification, role);
+    if (role == null || destination == null) {
+      return;
+    }
+
+    final tab = switch (destination.screen) {
+      NotificationScreen.trainerHome => _Tab.home,
+      NotificationScreen.trainerRequest => _Tab.requests,
+      NotificationScreen.clientPlan => _Tab.myPlans,
+      NotificationScreen.adminVerification => null,
+    };
+    final index = tab == null ? -1 : _tabsFor(role).indexOf(tab);
+    if (index < 0) {
+      return;
+    }
+
+    final id = destination.targetId;
+    final navigator = Navigator.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    if (id == null) {
+      setState(() => _index = index);
+      navigator.pop();
+      return;
+    }
+
+    try {
+      final details = await _clientPlans.details(id);
+      if (!mounted) {
+        return;
+      }
+      setState(() => _index = index);
+      unawaited(
+        navigator.push(
+          MaterialPageRoute<void>(
+            builder: (_) => ClientPlanDetailsPage(
+              service: _clientPlans,
+              id: id,
+              title: details.item.planName,
+              isTrainer: role == AppRoles.trainer,
+            ),
+          ),
+        ),
+      );
+    } on ApiException catch (error) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              NotificationDestinations.isMissingTarget(error)
+                  ? NotificationDestinations.missingTargetMessage
+                  : error.message,
+            ),
+          ),
+        );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final user = widget.session.user;
@@ -92,12 +168,7 @@ class _HomeShellState extends State<HomeShell> {
       return const SizedBox.shrink();
     }
 
-    final tabs = [
-      _Tab.home,
-      if (user.role == AppRoles.trainer) ...[_Tab.plans, _Tab.requests],
-      if (user.role == AppRoles.client) ...[_Tab.catalog, _Tab.myPlans],
-      _Tab.account,
-    ];
+    final tabs = _tabsFor(user.role);
     final tab = tabs[_index];
 
     return Scaffold(
@@ -108,7 +179,10 @@ class _HomeShellState extends State<HomeShell> {
             center: _notifications,
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
-                builder: (_) => NotificationsPage(center: _notifications),
+                builder: (_) => NotificationsPage(
+                  center: _notifications,
+                  onOpen: _openNotificationTarget,
+                ),
               ),
             ),
           ),

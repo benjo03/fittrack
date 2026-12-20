@@ -19,6 +19,10 @@ public sealed class TrainerVerificationsController(ITrainerVerificationService s
         CancellationToken cancellationToken) =>
         await service.ListAsync(paging, filter, cancellationToken);
 
+    [HttpGet("{id:int}")]
+    public async Task<ActionResult<TrainerVerificationResponse>> Get(int id, CancellationToken cancellationToken) =>
+        await service.GetAsync(id, cancellationToken);
+
     [HttpPost("{id:int}/verify")]
     public async Task<ActionResult<TrainerVerificationResponse>> Verify(int id, CancellationToken cancellationToken) =>
         await service.VerifyAsync(id, cancellationToken);

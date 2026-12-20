@@ -13,4 +13,7 @@ public class Notification
     public bool IsRead { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime? ReadAt { get; set; }
+
+    // The record the notification is about (a ClientPlan or a TrainerVerification, by Type). No foreign key.
+    public int? TargetId { get; set; }
 }

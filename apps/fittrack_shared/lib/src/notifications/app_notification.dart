@@ -38,6 +38,7 @@ class AppNotification {
     required this.isRead,
     required this.createdAt,
     this.readAt,
+    this.targetId,
   });
 
   /// Throws [ApiException] when the response does not have the expected fields.
@@ -60,6 +61,7 @@ class AppNotification {
         readAt: json['readAt'] is String
             ? parseServerTime(json['readAt'] as String)
             : null,
+        targetId: json['targetId'] is int ? json['targetId'] as int : null,
       ),
     _ => throw const ApiException(ApiException.genericMessage),
   };
@@ -72,6 +74,10 @@ class AppNotification {
   final DateTime createdAt;
   final DateTime? readAt;
 
+  /// The ClientPlan or TrainerVerification the notification is about, for
+  /// opening it. Never shown.
+  final int? targetId;
+
   AppNotification asRead() => AppNotification(
     id: id,
     type: type,
@@ -80,5 +86,6 @@ class AppNotification {
     isRead: true,
     createdAt: createdAt,
     readAt: readAt ?? DateTime.now().toUtc(),
+    targetId: targetId,
   );
 }

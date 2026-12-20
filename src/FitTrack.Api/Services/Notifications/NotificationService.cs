@@ -18,7 +18,7 @@ public sealed class NotificationService(
 {
     private readonly List<Notification> _staged = [];
 
-    public void Stage(int userId, NotificationType type, string title, string body)
+    public void Stage(int userId, NotificationType type, string title, string body, int? targetId = null)
     {
         var notification = new Notification
         {
@@ -28,6 +28,7 @@ public sealed class NotificationService(
             Body = body,
             IsRead = false,
             CreatedAt = DateTime.UtcNow,
+            TargetId = targetId,
         };
         context.Notifications.Add(notification);
         _staged.Add(notification);
@@ -83,7 +84,8 @@ public sealed class NotificationService(
                 item.Body,
                 item.IsRead,
                 item.CreatedAt,
-                item.ReadAt))
+                item.ReadAt,
+                item.TargetId))
             .ToPagedResultAsync(paging, cancellationToken);
     }
 
@@ -135,5 +137,6 @@ public sealed class NotificationService(
         item.Body,
         item.IsRead,
         item.CreatedAt,
-        item.ReadAt);
+        item.ReadAt,
+        item.TargetId);
 }

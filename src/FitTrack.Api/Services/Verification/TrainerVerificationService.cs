@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using FitTrack.Api.Constants;
 using FitTrack.Api.Data;
 using FitTrack.Api.Dtos.Common;
@@ -21,6 +22,21 @@ public sealed class TrainerVerificationService(
     INotificationService notifications,
     ILogger<TrainerVerificationService> logger) : ITrainerVerificationService
 {
+    private static readonly Expression<Func<TrainerVerification, TrainerVerificationResponse>> ToResponse = verification =>
+        new TrainerVerificationResponse(
+            verification.Id,
+            verification.Trainer.FirstName + " " + verification.Trainer.LastName,
+            verification.Trainer.Username,
+            verification.Trainer.Email,
+            verification.Trainer.Bio,
+            verification.Status,
+            verification.SubmittedAt,
+            verification.ReviewedBy == null
+                ? null
+                : verification.ReviewedBy.FirstName + " " + verification.ReviewedBy.LastName,
+            verification.ReviewedAt,
+            verification.RejectionReason);
+
     public async Task<PagedResult<TrainerVerificationResponse>> ListAsync(
         PagedRequest paging,
         TrainerVerificationFilter filter,
@@ -47,21 +63,17 @@ public sealed class TrainerVerificationService(
         return await query
             .OrderByDescending(verification => verification.ReviewedAt ?? verification.SubmittedAt)
             .ThenByDescending(verification => verification.Id)
-            .Select(verification => new TrainerVerificationResponse(
-                verification.Id,
-                verification.Trainer.FirstName + " " + verification.Trainer.LastName,
-                verification.Trainer.Username,
-                verification.Trainer.Email,
-                verification.Trainer.Bio,
-                verification.Status,
-                verification.SubmittedAt,
-                verification.ReviewedBy == null
-                    ? null
-                    : verification.ReviewedBy.FirstName + " " + verification.ReviewedBy.LastName,
-                verification.ReviewedAt,
-                verification.RejectionReason))
+            .Select(ToResponse)
             .ToPagedResultAsync(paging, cancellationToken);
     }
+
+    public async Task<TrainerVerificationResponse> GetAsync(int id, CancellationToken cancellationToken) =>
+        await context.TrainerVerifications
+            .AsNoTracking()
+            .Where(verification => verification.Id == id)
+            .Select(ToResponse)
+            .SingleOrDefaultAsync(cancellationToken)
+        ?? throw new NotFoundException(AdminMessages.VerificationNotFound);
 
     public Task<TrainerVerificationResponse> VerifyAsync(int id, CancellationToken cancellationToken) =>
         DecideAsync(id, TrainerVerificationStatus.Verified, reason: null, cancellationToken);

@@ -181,6 +181,41 @@ void main() {
       expect(find.text('5'), findsNothing);
     });
 
+    testWidgets(
+      'a request singled out by a notification is pinned once and highlighted',
+      (tester) async {
+        final service = FakeVerificationService();
+        final focus = service.requests.single;
+        await pumpApp(
+          tester,
+          TrainerVerificationsScreen(service: service, focus: focus),
+        );
+
+        expect(find.text('Amar Test'), findsOneWidget);
+        final tile = tester.widget<ListTile>(find.byType(ListTile));
+        expect(tile.tileColor, isNotNull);
+        expect(find.text('Verifikuj'), findsOneWidget);
+        expect(service.verified, isEmpty);
+      },
+    );
+
+    testWidgets('the pin goes away when the tab changes', (tester) async {
+      final service = FakeVerificationService();
+      final focus = service.requests.single;
+      await pumpApp(
+        tester,
+        TrainerVerificationsScreen(service: service, focus: focus),
+      );
+
+      await tester.tap(find.text('Odbijeni'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Na čekanju'));
+      await tester.pumpAndSettle();
+
+      final tile = tester.widget<ListTile>(find.byType(ListTile));
+      expect(tile.tileColor, isNull);
+    });
+
     testWidgets('rejecting needs a reason and shows it under the field', (
       tester,
     ) async {

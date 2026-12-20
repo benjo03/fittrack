@@ -13,6 +13,7 @@ Map<String, dynamic> notificationJson({
   bool isRead = false,
   String type = 'PlanConfirmed',
   String createdAt = '2026-12-20T08:05:00Z',
+  int? targetId,
 }) => {
   'id': id,
   'type': type,
@@ -21,6 +22,7 @@ Map<String, dynamic> notificationJson({
   'isRead': isRead,
   'createdAt': createdAt,
   'readAt': null,
+  'targetId': targetId,
 };
 
 class FakeLink implements NotificationLink {
@@ -102,6 +104,14 @@ void main() {
       expect(item.createdAt.isUtc, isTrue);
       expect(item.createdAt.hour, 8);
       expect(item.readAt, isNull);
+    });
+
+    test('reads the target id and keeps it when marked as read', () {
+      final item = AppNotification.fromJson(notificationJson(targetId: 42));
+
+      expect(item.targetId, 42);
+      expect(item.asRead().targetId, 42);
+      expect(AppNotification.fromJson(notificationJson()).targetId, isNull);
     });
 
     test('a response without the expected fields is rejected', () {
@@ -313,6 +323,54 @@ void main() {
 
       expect(server.calls, contains('POST /notifications/1/read'));
       expect(center.unreadCount, 1);
+    });
+
+    testWidgets('a tap marks the notification as read before it is opened', (
+      tester,
+    ) async {
+      server.items = [notificationJson(targetId: 5)];
+      final opened = <String>[];
+      await center.start();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: NotificationsPage(
+            center: center,
+            onOpen: (context, notification) async {
+              opened.add('${notification.targetId} after ${server.calls.last}');
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byType(ListTile).first);
+      await tester.pumpAndSettle();
+
+      expect(opened, ['5 after GET /notifications/unread-count']);
+      expect(server.calls, contains('POST /notifications/1/read'));
+    });
+
+    testWidgets('a read notification opens without another read call', (
+      tester,
+    ) async {
+      server.items = [notificationJson(isRead: true, targetId: 5)];
+      var opened = 0;
+      await center.start();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: NotificationsPage(
+            center: center,
+            onOpen: (context, notification) async => opened++,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byType(ListTile).first);
+      await tester.pumpAndSettle();
+
+      expect(opened, 1);
+      expect(server.calls.where((c) => c.endsWith('/read')), isEmpty);
     });
 
     testWidgets('mark all is disabled with the reason when nothing is unread', (

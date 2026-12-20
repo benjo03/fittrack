@@ -48,8 +48,8 @@ public sealed class DatabaseSeederTests : IDisposable
             Assert.Equal(SeedCatalog.MuscleGroups.Count, await context.MuscleGroups.CountAsync());
             Assert.Equal(SeedCatalog.EquipmentTypes.Count, await context.EquipmentTypes.CountAsync());
             Assert.Equal(67, await context.Exercises.CountAsync());
-            Assert.Equal(11, await context.Users.CountAsync());
-            Assert.Equal(4, await context.TrainerVerifications.CountAsync());
+            Assert.Equal(13, await context.Users.CountAsync());
+            Assert.Equal(6, await context.TrainerVerifications.CountAsync());
         });
     }
 
@@ -127,7 +127,7 @@ public sealed class DatabaseSeederTests : IDisposable
                 .Concat(context.Users.Select(user => user.ProfileImagePath!))
                 .ToListAsync();
 
-            Assert.Equal(78, paths.Distinct().Count());
+            Assert.Equal(80, paths.Distinct().Count());
             Assert.All(paths, path => Assert.True(File.Exists(Path.Combine(_uploads, path)), path));
         });
     }

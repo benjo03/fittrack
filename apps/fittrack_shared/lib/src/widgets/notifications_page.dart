@@ -7,9 +7,10 @@ import '../notifications/notification_center.dart';
 import 'page_app_bar.dart';
 
 /// The notifications of the signed in user, newest first. Tapping one marks it
-/// as read. The list reads again when [NotificationCenter.revision] changes.
+/// as read and then opens what it is about through [onOpen]. The list reads
+/// again when [NotificationCenter.revision] changes.
 class NotificationsPage extends StatefulWidget {
-  const NotificationsPage({super.key, required this.center});
+  const NotificationsPage({super.key, required this.center, this.onOpen});
 
   static const pageSize = 20;
   static const emptyText = 'Nemate nijednu obavijest.';
@@ -17,6 +18,14 @@ class NotificationsPage extends StatefulWidget {
   static const allReadMessage = 'Sve obavijesti su označene kao pročitane.';
 
   final NotificationCenter center;
+
+  /// Shows the item a notification is about. Called after it was marked as
+  /// read, with this page's context, so a message appears on this page.
+  final Future<void> Function(
+    BuildContext context,
+    AppNotification notification,
+  )?
+  onOpen;
 
   @override
   State<NotificationsPage> createState() => _NotificationsPageState();
@@ -91,16 +100,19 @@ class _NotificationsPageState extends State<NotificationsPage> {
 
   Future<void> _open(int index) async {
     final item = _items[index];
-    if (item.isRead) {
-      return;
-    }
-    try {
-      await widget.center.markRead(item);
-      if (mounted) {
-        setState(() => _items[index] = item.asRead());
+    if (!item.isRead) {
+      try {
+        await widget.center.markRead(item);
+        if (mounted) {
+          setState(() => _items[index] = item.asRead());
+        }
+      } on ApiException catch (error) {
+        _show(error.message);
       }
-    } on ApiException catch (error) {
-      _show(error.message);
+    }
+    final onOpen = widget.onOpen;
+    if (onOpen != null && mounted) {
+      await onOpen(context, item);
     }
   }
 
@@ -225,8 +237,7 @@ class _NotificationTile extends StatelessWidget {
     NotificationTypes.planCancelled => Icons.cancel_outlined,
     NotificationTypes.paymentRefunded => Icons.currency_exchange_outlined,
     NotificationTypes.trainerVerificationResult => Icons.verified_outlined,
-    NotificationTypes.trainerAwaitsVerification =>
-      Icons.person_search_outlined,
+    NotificationTypes.trainerAwaitsVerification => Icons.person_search_outlined,
     NotificationTypes.newMessage => Icons.chat_bubble_outline,
     _ => Icons.notifications_outlined,
   };
@@ -256,7 +267,7 @@ class _NotificationTile extends StatelessWidget {
       isThreeLine: true,
       trailing: unread
           ? Tooltip(
-              message: 'Nepročitano. Dodirnite da označite kao pročitano.',
+              message: 'Nepročitano. Dodirnite da otvorite i označite kao pročitano.',
               child: Icon(
                 Icons.circle,
                 size: 12,
@@ -264,7 +275,7 @@ class _NotificationTile extends StatelessWidget {
               ),
             )
           : null,
-      onTap: unread ? onTap : null,
+      onTap: onTap,
     );
   }
 }

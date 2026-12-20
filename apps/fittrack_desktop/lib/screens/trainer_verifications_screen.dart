@@ -7,9 +7,18 @@ import 'reject_reason_dialog.dart';
 
 /// Pending, verified and rejected trainers, with search and the decision buttons.
 class TrainerVerificationsScreen extends StatefulWidget {
-  const TrainerVerificationsScreen({super.key, required this.service});
+  const TrainerVerificationsScreen({
+    super.key,
+    required this.service,
+    this.focus,
+  });
 
   final TrainerVerificationService service;
+
+  /// A request to single out, from a notification: it opens on its tab, pinned
+  /// to the top of the first page and highlighted, until the admin changes the
+  /// tab, the search or decides. The admin opens the decision as usual.
+  final TrainerVerification? focus;
 
   @override
   State<TrainerVerificationsScreen> createState() =>
@@ -27,17 +36,26 @@ class _TrainerVerificationsScreenState extends State<TrainerVerificationsScreen>
     (TrainerVerificationStatuses.rejected, 'Odbijeni'),
   ];
 
-  late final _tabController = TabController(length: _tabs.length, vsync: this)
-    ..addListener(_onTabChanged);
+  late final _tabController = TabController(
+    length: _tabs.length,
+    vsync: this,
+    initialIndex: _initialTab,
+  )..addListener(_onTabChanged);
   final _search = TextEditingController();
   Timer? _searchTimer;
 
+  late TrainerVerification? _pinned = widget.focus;
   PagedResult<TrainerVerification>? _result;
   String? _error;
   bool _isLoading = true;
   bool _isDeciding = false;
   int _page = 1;
   int _loadCount = 0;
+
+  int get _initialTab {
+    final index = _tabs.indexWhere((tab) => tab.$1 == widget.focus?.status);
+    return index < 0 ? 0 : index;
+  }
 
   String get _status => _tabs[_tabController.index].$1;
 
@@ -105,6 +123,7 @@ class _TrainerVerificationsScreenState extends State<TrainerVerificationsScreen>
   }
 
   void _restartFromFirstPage() {
+    _pinned = null;
     _page = 1;
     _result = null;
     _load();
@@ -134,6 +153,7 @@ class _TrainerVerificationsScreenState extends State<TrainerVerificationsScreen>
     setState(() => _isDeciding = true);
     try {
       await widget.service.verify(request.id);
+      _pinned = null;
       if (mounted) {
         _showMessage('Trener ${request.trainerName} je verifikovan.');
       }
@@ -159,6 +179,7 @@ class _TrainerVerificationsScreenState extends State<TrainerVerificationsScreen>
       return;
     }
     if (rejected) {
+      _pinned = null;
       _showMessage('Trener ${request.trainerName} je odbijen.');
     }
     // Also after closing: another admin may have decided in the meantime.
@@ -240,7 +261,12 @@ class _TrainerVerificationsScreenState extends State<TrainerVerificationsScreen>
     if (result == null) {
       return const Center(child: CircularProgressIndicator());
     }
-    if (result.items.isEmpty) {
+    final pinned = _page == 1 ? _pinned : null;
+    final rows = [
+      ?pinned,
+      ...result.items.where((item) => item.id != pinned?.id),
+    ];
+    if (rows.isEmpty) {
       return Center(
         child: Text(
           _search.text.trim().isNotEmpty
@@ -256,16 +282,17 @@ class _TrainerVerificationsScreenState extends State<TrainerVerificationsScreen>
         if (_isLoading) const LinearProgressIndicator(),
         Expanded(
           child: ListView.separated(
-            itemCount: result.items.length,
+            itemCount: rows.length,
             separatorBuilder: (_, _) => const Divider(height: 1),
-            itemBuilder: (_, index) => _buildRow(result.items[index]),
+            itemBuilder: (_, index) =>
+                _buildRow(rows[index], isPinned: rows[index].id == pinned?.id),
           ),
         ),
       ],
     );
   }
 
-  Widget _buildRow(TrainerVerification request) {
+  Widget _buildRow(TrainerVerification request, {required bool isPinned}) {
     final isPending = request.status == TrainerVerificationStatuses.pending;
     final reason = _isDeciding ? 'Odluka se šalje.' : null;
     final lines = [
@@ -281,6 +308,9 @@ class _TrainerVerificationsScreenState extends State<TrainerVerificationsScreen>
 
     return ListTile(
       key: ValueKey('verification-${request.id}'),
+      tileColor: isPinned
+          ? Theme.of(context).colorScheme.primaryContainer
+          : null,
       isThreeLine: lines.length > 2,
       title: Text(request.trainerName),
       subtitle: Text(lines.join('\n')),

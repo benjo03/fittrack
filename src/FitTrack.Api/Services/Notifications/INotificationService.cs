@@ -8,7 +8,7 @@ namespace FitTrack.Api.Services.Notifications;
 // commit. Stage never saves, so a notification is stored exactly when the change it describes is stored.
 public interface INotificationService
 {
-    void Stage(int userId, NotificationType type, string title, string body);
+    void Stage(int userId, NotificationType type, string title, string body, int? targetId = null);
 
     // Sends what was saved. A staged row that was not saved (rolled back, discarded) is skipped.
     // A failed push is only logged: the notification is stored and shows in the list.

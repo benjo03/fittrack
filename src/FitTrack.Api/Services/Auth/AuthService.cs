@@ -91,26 +91,38 @@ public sealed class AuthService(
         context.Users.Add(user);
 
         TrainerVerificationStatus? verificationStatus = null;
+        TrainerVerification? verification = null;
         if (roleName == AppRoles.Trainer)
         {
             verificationStatus = TrainerVerificationStatus.Pending;
-            context.TrainerVerifications.Add(new TrainerVerification
+            verification = new TrainerVerification
             {
                 Trainer = user,
                 Status = TrainerVerificationStatus.Pending,
                 SubmittedAt = now,
-            });
-            await StageAdminNotificationsAsync(user, cancellationToken);
+            };
+            context.TrainerVerifications.Add(verification);
         }
 
+        // The admin notifications point at the verification, whose id exists only after the first save. Both saves
+        // share one transaction, so there is never a trainer without a verification or a notification without a trainer.
+        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
         try
         {
             await context.SaveChangesAsync(cancellationToken);
+            if (verification is not null)
+            {
+                await StageAdminNotificationsAsync(user, verification.Id, cancellationToken);
+                await context.SaveChangesAsync(cancellationToken);
+            }
+
+            await transaction.CommitAsync(cancellationToken);
         }
         catch (DbUpdateException)
         {
             // Another registration can take the name between the check and the insert.
             notifications.DiscardStaged();
+            await transaction.RollbackAsync(CancellationToken.None);
             context.ChangeTracker.Clear();
             await EnsureAvailableAsync(request.Username, request.Email, cancellationToken);
             throw;
@@ -122,7 +134,7 @@ public sealed class AuthService(
     }
 
     // Every active admin hears about a new trainer who waits for a decision.
-    private async Task StageAdminNotificationsAsync(User trainer, CancellationToken cancellationToken)
+    private async Task StageAdminNotificationsAsync(User trainer, int verificationId, CancellationToken cancellationToken)
     {
         var adminIds = await context.Users
             .AsNoTracking()
@@ -137,7 +149,8 @@ public sealed class AuthService(
                 adminId,
                 NotificationType.TrainerAwaitsVerification,
                 NotificationMessages.TrainerAwaitsVerificationTitle,
-                NotificationMessages.TrainerAwaitsVerificationBody(name));
+                NotificationMessages.TrainerAwaitsVerificationBody(name),
+                verificationId);
         }
     }
 

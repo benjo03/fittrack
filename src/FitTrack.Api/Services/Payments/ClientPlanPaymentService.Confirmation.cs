@@ -106,7 +106,8 @@ public sealed partial class ClientPlanPaymentService
             purchase.ClientId,
             NotificationType.PaymentCompleted,
             NotificationMessages.PaymentCompletedTitle,
-            NotificationMessages.PaymentCompletedBody(purchase.PlanName));
+            NotificationMessages.PaymentCompletedBody(purchase.PlanName),
+            payment.ClientPlanId);
 
         if (purchase.TrainerId is { } trainerId)
         {
@@ -114,7 +115,8 @@ public sealed partial class ClientPlanPaymentService
                 trainerId,
                 NotificationType.PlanPurchased,
                 NotificationMessages.PlanPurchasedTitle,
-                NotificationMessages.PlanPurchasedBody(purchase.ClientName, purchase.PlanName));
+                NotificationMessages.PlanPurchasedBody(purchase.ClientName, purchase.PlanName),
+                payment.ClientPlanId);
         }
     }
 

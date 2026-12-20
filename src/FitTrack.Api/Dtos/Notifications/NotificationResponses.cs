@@ -2,7 +2,7 @@ using FitTrack.Api.Entities.Enums;
 
 namespace FitTrack.Api.Dtos.Notifications;
 
-// The id is only for "mark as read"; screens never show it.
+// The ids are for "mark as read" and for opening the target; screens never show them.
 public sealed record NotificationResponse(
     int Id,
     NotificationType Type,
@@ -10,6 +10,7 @@ public sealed record NotificationResponse(
     string Body,
     bool IsRead,
     DateTime CreatedAt,
-    DateTime? ReadAt);
+    DateTime? ReadAt,
+    int? TargetId);
 
 public sealed record UnreadCountResponse(int Count);

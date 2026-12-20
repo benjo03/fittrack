@@ -37,7 +37,7 @@ internal sealed class RecordingPusher : INotificationPusher
     }
 }
 
-public sealed class NotificationTests
+public sealed partial class NotificationTests
 {
     private const string AdminUsername = "boss";
 

@@ -114,6 +114,8 @@ Rezultat: `apps/fittrack_mobile/build/app/outputs/flutter-apk/app-release.apk`
 | Trener (verifikovan) | trainer | test | Trener | Glavni trener za demonstraciju |
 | Trener (verifikovan) | trainer2 | test | Trener | Drugi trener u katalogu |
 | Trener (na čekanju) | trainer_pending | test | Trener | Verifikacija trenera |
+| Trener (na čekanju) | trainer_pending2 | test | Trener | Drugi zahtjev za verifikaciju |
+| Trener (na čekanju) | trainer_pending3 | test | Trener | Treći zahtjev za verifikaciju |
 | Trener (odbijen) | trainer_rejected | test | Trener | Odbijena verifikacija s razlogom |
 | Klijent | client | test | Klijent | Glavni klijent za demonstraciju |
 | Klijent | client2 | test | Klijent | Drugi klijent |

@@ -24,7 +24,8 @@ public sealed partial class ClientPlanService
             clientPlan.ClientId,
             NotificationType.PlanConfirmed,
             NotificationMessages.PlanConfirmedTitle,
-            NotificationMessages.PlanConfirmedBody(clientPlan.Plan.Name, clientPlan.StartDate!.Value, clientPlan.EndDate!.Value));
+            NotificationMessages.PlanConfirmedBody(clientPlan.Plan.Name, clientPlan.StartDate!.Value, clientPlan.EndDate!.Value),
+            clientPlan.Id);
         await SaveClaimAsync(cancellationToken);
         await notifications.PushStagedAsync(cancellationToken);
 
@@ -137,7 +138,8 @@ public sealed partial class ClientPlanService
                 clientPlan.ClientId,
                 NotificationType.PaymentRefunded,
                 NotificationMessages.PaymentRefundedTitle,
-                NotificationMessages.PaymentRefundedBody(clientPlan.Plan.Name, refundText));
+                NotificationMessages.PaymentRefundedBody(clientPlan.Plan.Name, refundText),
+                clientPlan.Id);
             await SaveClaimAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
 
@@ -191,7 +193,8 @@ public sealed partial class ClientPlanService
             rejected ? NotificationMessages.PlanRejectedTitle : NotificationMessages.PlanCancelledTitle,
             rejected
                 ? NotificationMessages.PlanRejectedBody(planName, trimmedReason)
-                : NotificationMessages.PlanCancelledBody(planName, byWhom, trimmedReason));
+                : NotificationMessages.PlanCancelledBody(planName, byWhom, trimmedReason),
+            clientPlan.Id);
 
         if (paid && actor.Role != AppRoles.Trainer && clientPlan.Plan.TrainerId is { } trainerId)
         {
@@ -199,7 +202,8 @@ public sealed partial class ClientPlanService
                 trainerId,
                 NotificationType.PlanCancelled,
                 NotificationMessages.PlanCancelledTitle,
-                NotificationMessages.PlanCancelledBody(planName, byWhom, trimmedReason));
+                NotificationMessages.PlanCancelledBody(planName, byWhom, trimmedReason),
+                clientPlan.Id);
         }
     }
 
