@@ -11,4 +11,5 @@ public enum NotificationType
     TrainerVerificationResult,
     NewMessage,
     PersonalRecord,
+    TrainerAwaitsVerification,
 }

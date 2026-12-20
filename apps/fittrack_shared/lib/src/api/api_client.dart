@@ -26,6 +26,9 @@ class ApiClient {
   final http.Client _http;
   final Duration timeout;
 
+  /// The address of the API without a trailing slash, for the live connection.
+  String get baseUrl => _baseUrl;
+
   String? token;
 
   /// Called once when the server rejects the current token.

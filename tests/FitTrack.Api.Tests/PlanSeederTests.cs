@@ -42,7 +42,7 @@ public sealed class PlanSeederTests
                 Assert.All(plan.Workouts, workout => Assert.NotEmpty(workout.Exercises));
                 Assert.All(plan.Workouts.SelectMany(workout => workout.Exercises), item => Assert.NotEmpty(item.Sets));
             });
-            Assert.Equal(["trainer", "trainer", "trainer2"], plans.OrderBy(plan => plan.Id).Select(plan => plan.Trainer.Username).ToArray());
+            Assert.Equal(["trainer", "trainer", "trainer2"], plans.OrderBy(plan => plan.Id).Select(plan => plan.Trainer!.Username).ToArray());
             Assert.Contains(plans.SelectMany(plan => plan.Workouts).SelectMany(workout => workout.Exercises).SelectMany(item => item.Sets), set => set.SetType == SetType.WarmUp);
             Assert.Contains(plans.SelectMany(plan => plan.Workouts).SelectMany(workout => workout.Exercises).SelectMany(item => item.Sets), set => set.IsUnilateral);
             var allSets = plans.SelectMany(plan => plan.Workouts).SelectMany(workout => workout.Exercises).SelectMany(item => item.Sets).ToList();

@@ -4,6 +4,7 @@ using FitTrack.Api.Dtos.Payments;
 using FitTrack.Api.Entities;
 using FitTrack.Api.Entities.Enums;
 using FitTrack.Api.Exceptions;
+using FitTrack.Api.Services.Notifications;
 using FitTrack.Contracts.Messaging;
 
 namespace FitTrack.Api.Services.Payments;
@@ -66,20 +67,55 @@ public sealed partial class ClientPlanPaymentService
 
         payment.Status = PaymentStatus.Completed;
         payment.PaidAt = DateTime.UtcNow;
+        await StagePaymentNotificationsAsync(payment, cancellationToken);
         try
         {
             await context.SaveChangesAsync(cancellationToken);
         }
         catch (DbUpdateConcurrencyException)
         {
-            // The other path completed it first.
+            // The other path completed it first, and it stored the notifications.
+            notifications.DiscardStaged();
             await context.Entry(payment).ReloadAsync(cancellationToken);
             return false;
         }
 
+        await notifications.PushStagedAsync(cancellationToken);
+
         logger.LogInformation("Payment {PaymentId} of purchase {ClientPlanId} is completed", payment.Id, payment.ClientPlanId);
         await SendReceiptAsync(payment, cancellationToken);
         return true;
+    }
+
+    // The client sees the payment, and the trainer sees a new paid request (an unpaid purchase is not one).
+    private async Task StagePaymentNotificationsAsync(Payment payment, CancellationToken cancellationToken)
+    {
+        var purchase = await context.ClientPlans
+            .AsNoTracking()
+            .Where(item => item.Id == payment.ClientPlanId)
+            .Select(item => new
+            {
+                item.ClientId,
+                ClientName = item.Client.FirstName + " " + item.Client.LastName,
+                PlanName = item.Plan.Name,
+                item.Plan.TrainerId,
+            })
+            .SingleAsync(cancellationToken);
+
+        notifications.Stage(
+            purchase.ClientId,
+            NotificationType.PaymentCompleted,
+            NotificationMessages.PaymentCompletedTitle,
+            NotificationMessages.PaymentCompletedBody(purchase.PlanName));
+
+        if (purchase.TrainerId is { } trainerId)
+        {
+            notifications.Stage(
+                trainerId,
+                NotificationType.PlanPurchased,
+                NotificationMessages.PlanPurchasedTitle,
+                NotificationMessages.PlanPurchasedBody(purchase.ClientName, purchase.PlanName));
+        }
     }
 
     private async Task SendReceiptAsync(Payment payment, CancellationToken cancellationToken)

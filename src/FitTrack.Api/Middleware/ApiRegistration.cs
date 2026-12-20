@@ -3,7 +3,9 @@ using FitTrack.Api.Constants;
 using FitTrack.Api.Services.Auth;
 using FitTrack.Api.Services.CurrentUser;
 using FitTrack.Api.Services.Exercises;
+using FitTrack.Api.Hubs;
 using FitTrack.Api.Services.Messaging;
+using FitTrack.Api.Services.Notifications;
 using FitTrack.Api.Services.Payments;
 using FitTrack.Api.Services.Plans;
 using FitTrack.Api.Services.Recommender;
@@ -42,6 +44,10 @@ public static class ApiRegistration
         services.AddFitTrackVerification();
         services.AddFitTrackPlans();
         services.AddFitTrackPayments();
+        services.AddFitTrackNotifications();
+        services.AddSignalR()
+            .AddJsonProtocol(options =>
+                options.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter(namingPolicy: null, allowIntegerValues: false)));
         AddControllersWithValidation(services);
 
         services.AddCors();
@@ -78,6 +84,7 @@ public static class ApiRegistration
         }
 
         app.MapControllers();
+        app.MapHub<NotificationHub>(NotificationConstants.HubPath);
 
         return app;
     }

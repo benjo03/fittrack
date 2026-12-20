@@ -5,6 +5,7 @@ using FitTrack.Api.Entities;
 using FitTrack.Api.Entities.Enums;
 using FitTrack.Api.Exceptions;
 using FitTrack.Api.Services.CurrentUser;
+using FitTrack.Api.Services.Notifications;
 using FitTrack.Api.Services.Users;
 using Microsoft.EntityFrameworkCore;
 
@@ -16,6 +17,7 @@ public sealed class AuthService(
     ITokenService tokenService,
     ITokenStateService tokenState,
     ICurrentUserService currentUser,
+    INotificationService notifications,
     ILogger<AuthService> logger) : IAuthService
 {
     public Task<AuthResponse> RegisterClientAsync(RegisterClientRequest request, CancellationToken cancellationToken) =>
@@ -98,6 +100,7 @@ public sealed class AuthService(
                 Status = TrainerVerificationStatus.Pending,
                 SubmittedAt = now,
             });
+            await StageAdminNotificationsAsync(user, cancellationToken);
         }
 
         try
@@ -107,13 +110,35 @@ public sealed class AuthService(
         catch (DbUpdateException)
         {
             // Another registration can take the name between the check and the insert.
+            notifications.DiscardStaged();
             context.ChangeTracker.Clear();
             await EnsureAvailableAsync(request.Username, request.Email, cancellationToken);
             throw;
         }
 
+        await notifications.PushStagedAsync(cancellationToken);
         logger.LogInformation("User {UserId} registered with role {Role}", user.Id, roleName);
         return CreateResponse(user, roleName, verificationStatus);
+    }
+
+    // Every active admin hears about a new trainer who waits for a decision.
+    private async Task StageAdminNotificationsAsync(User trainer, CancellationToken cancellationToken)
+    {
+        var adminIds = await context.Users
+            .AsNoTracking()
+            .Where(user => user.IsActive && user.Role.Name == AppRoles.Admin)
+            .Select(user => user.Id)
+            .ToListAsync(cancellationToken);
+
+        var name = $"{trainer.FirstName} {trainer.LastName}";
+        foreach (var adminId in adminIds)
+        {
+            notifications.Stage(
+                adminId,
+                NotificationType.TrainerAwaitsVerification,
+                NotificationMessages.TrainerAwaitsVerificationTitle,
+                NotificationMessages.TrainerAwaitsVerificationBody(name));
+        }
     }
 
     private async Task EnsureAvailableAsync(string username, string email, CancellationToken cancellationToken)

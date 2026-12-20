@@ -4,6 +4,7 @@ using FitTrack.Api.Dtos.ClientPlans;
 using FitTrack.Api.Entities;
 using FitTrack.Api.Entities.Enums;
 using FitTrack.Api.Exceptions;
+using FitTrack.Api.Services.Notifications;
 using FitTrack.Api.Services.Payments;
 using Microsoft.EntityFrameworkCore;
 
@@ -19,7 +20,13 @@ public sealed partial class ClientPlanService
 
         // The copy is made from the stored plan, also when it was unpublished or deleted after the purchase.
         clientPlan.PersonalPlan = await CopyPlanAsync(clientPlan.PlanId, cancellationToken);
+        notifications.Stage(
+            clientPlan.ClientId,
+            NotificationType.PlanConfirmed,
+            NotificationMessages.PlanConfirmedTitle,
+            NotificationMessages.PlanConfirmedBody(clientPlan.Plan.Name, clientPlan.StartDate!.Value, clientPlan.EndDate!.Value));
         await SaveClaimAsync(cancellationToken);
+        await notifications.PushStagedAsync(cancellationToken);
 
         logger.LogInformation("Trainer {TrainerId} accepted purchase {ClientPlanId}", currentUser.UserId, id);
         await SendAcceptedEmailAsync(id, cancellationToken);
@@ -75,11 +82,11 @@ public sealed partial class ClientPlanService
 
         if (wasPaid)
         {
-            refundText = await CancelPaidAsync(clientPlan, payment!, statusBefore, actor, reason, cancellationToken);
+            refundText = await CancelPaidAsync(clientPlan, payment!, statusBefore, actor, reason, rejected, cancellationToken);
         }
         else
         {
-            await CancelUnpaidAsync(clientPlan, payment, actor, reason, cancellationToken);
+            await CancelUnpaidAsync(clientPlan, payment, actor, reason, rejected, cancellationToken);
         }
 
         logger.LogInformation(
@@ -88,6 +95,7 @@ public sealed partial class ClientPlanService
             rejected ? "rejected" : "cancelled",
             actor.UserId,
             wasPaid);
+        await notifications.PushStagedAsync(cancellationToken);
         await SendCancelledEmailsAsync(clientPlan.Id, actor, reason.Trim(), rejected, refundText, cancellationToken);
         return await GetAsync(clientPlan.Id, cancellationToken);
     }
@@ -101,6 +109,7 @@ public sealed partial class ClientPlanService
         ClientPlanStatus statusBefore,
         ClientPlanActor actor,
         string reason,
+        bool rejected,
         CancellationToken cancellationToken)
     {
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
@@ -121,13 +130,22 @@ public sealed partial class ClientPlanService
             payment.RefundedAmount = refund.AmountMinor / (decimal)PaymentConstants.MinorUnitsPerUnit;
             payment.ExternalRefundId = refund.Id;
             payment.RefundedAt = now;
+
+            var refundText = $"{payment.RefundedAmount.ToString("0.00", CultureInfo.InvariantCulture)} {CurrencyLabels.For(payment.Currency)}";
+            StageCancelNotifications(clientPlan, actor, reason, rejected, paid: true);
+            notifications.Stage(
+                clientPlan.ClientId,
+                NotificationType.PaymentRefunded,
+                NotificationMessages.PaymentRefundedTitle,
+                NotificationMessages.PaymentRefundedBody(clientPlan.Plan.Name, refundText));
             await SaveClaimAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
 
-            return $"{payment.RefundedAmount.ToString("0.00", CultureInfo.InvariantCulture)} {CurrencyLabels.For(payment.Currency)}";
+            return refundText;
         }
         catch
         {
+            notifications.DiscardStaged();
             await transaction.RollbackAsync(CancellationToken.None);
             context.ChangeTracker.Clear();
             throw;
@@ -139,6 +157,7 @@ public sealed partial class ClientPlanService
         Payment? payment,
         ClientPlanActor actor,
         string reason,
+        bool rejected,
         CancellationToken cancellationToken)
     {
         stateMachine.Apply(clientPlan, ClientPlanStatus.Cancelled, actor, reason);
@@ -154,7 +173,34 @@ public sealed partial class ClientPlanService
             payment.Status = PaymentStatus.Failed;
         }
 
+        StageCancelNotifications(clientPlan, actor, reason, rejected, paid: false);
         await SaveClaimAsync(cancellationToken);
+    }
+
+    // The client always hears about it. The trainer only hears about a paid request that somebody else ended,
+    // because an unpaid purchase is not a request to the trainer and a trainer knows what they decided themselves.
+    private void StageCancelNotifications(ClientPlan clientPlan, ClientPlanActor actor, string reason, bool rejected, bool paid)
+    {
+        var planName = clientPlan.Plan.Name;
+        var trimmedReason = reason.Trim();
+        var byWhom = ClientPlanMessages.ActorLabel(actor.Role);
+
+        notifications.Stage(
+            clientPlan.ClientId,
+            rejected ? NotificationType.PlanRejected : NotificationType.PlanCancelled,
+            rejected ? NotificationMessages.PlanRejectedTitle : NotificationMessages.PlanCancelledTitle,
+            rejected
+                ? NotificationMessages.PlanRejectedBody(planName, trimmedReason)
+                : NotificationMessages.PlanCancelledBody(planName, byWhom, trimmedReason));
+
+        if (paid && actor.Role != AppRoles.Trainer && clientPlan.Plan.TrainerId is { } trainerId)
+        {
+            notifications.Stage(
+                trainerId,
+                NotificationType.PlanCancelled,
+                NotificationMessages.PlanCancelledTitle,
+                NotificationMessages.PlanCancelledBody(planName, byWhom, trimmedReason));
+        }
     }
 
     private async Task CancelIntentAsync(string externalId, CancellationToken cancellationToken)
@@ -209,6 +255,7 @@ public sealed partial class ClientPlanService
         catch (DbUpdateConcurrencyException)
         {
             // Another request changed the purchase or its payment between the read and the save.
+            notifications.DiscardStaged();
             throw new ConflictException(ClientPlanMessages.ChangedMeanwhile);
         }
     }

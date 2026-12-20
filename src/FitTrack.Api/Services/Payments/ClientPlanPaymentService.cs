@@ -7,6 +7,7 @@ using FitTrack.Api.Exceptions;
 using FitTrack.Api.Options;
 using FitTrack.Api.Services.CurrentUser;
 using FitTrack.Api.Services.Messaging;
+using FitTrack.Api.Services.Notifications;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -22,6 +23,7 @@ public sealed partial class ClientPlanPaymentService(
     IPaymentService payments,
     IClientPlanStateMachine stateMachine,
     IEmailPublisher emailPublisher,
+    INotificationService notifications,
     IOptions<PaymentOptions> options,
     ILogger<ClientPlanPaymentService> logger) : IClientPlanPaymentService
 {

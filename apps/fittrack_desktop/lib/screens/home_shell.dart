@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:fittrack_shared/fittrack_shared.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -46,6 +48,13 @@ class _HomeShellState extends State<HomeShell> {
   late final _verifications = TrainerVerificationService(widget.client);
   late final _users = AdminUserService(widget.client);
   late final _clientPlans = ClientPlanService(widget.client);
+  late final _notifications = NotificationCenter(
+    service: NotificationService(widget.client),
+    link: SignalRNotificationLink(
+      baseUrl: widget.client.baseUrl,
+      token: () => widget.client.token,
+    ),
+  );
 
   Widget _exercisesScreen({int? muscleGroupId, int? equipmentTypeId}) =>
       ExercisesScreen(
@@ -114,6 +123,26 @@ class _HomeShellState extends State<HomeShell> {
     ),
   ];
 
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_notifications.start());
+  }
+
+  @override
+  void dispose() {
+    _notifications.dispose();
+    super.dispose();
+  }
+
+  void _openNotifications() {
+    _contentKey.currentState?.push(
+      MaterialPageRoute<void>(
+        builder: (_) => NotificationsPage(center: _notifications),
+      ),
+    );
+  }
+
   void _select(int index) {
     setState(() => _selected = index);
     _contentKey.currentState?.pushAndRemoveUntil(
@@ -153,7 +182,20 @@ class _HomeShellState extends State<HomeShell> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text('FitTrack', style: theme.textTheme.headlineSmall),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'FitTrack',
+                            style: theme.textTheme.headlineSmall,
+                          ),
+                        ),
+                        NotificationBell(
+                          center: _notifications,
+                          onPressed: _openNotifications,
+                        ),
+                      ],
+                    ),
                     const SizedBox(height: 24),
                     Expanded(
                       child: ListView(

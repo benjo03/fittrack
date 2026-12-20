@@ -7,6 +7,7 @@ using FitTrack.Api.Entities.Enums;
 using FitTrack.Api.Exceptions;
 using FitTrack.Api.Services.CurrentUser;
 using FitTrack.Api.Services.Messaging;
+using FitTrack.Api.Services.Notifications;
 using FitTrack.Contracts.Messaging;
 using Microsoft.EntityFrameworkCore;
 
@@ -17,6 +18,7 @@ public sealed class TrainerVerificationService(
     FitTrackDbContext context,
     ICurrentUserService currentUser,
     IEmailPublisher emailPublisher,
+    INotificationService notifications,
     ILogger<TrainerVerificationService> logger) : ITrainerVerificationService
 {
     public async Task<PagedResult<TrainerVerificationResponse>> ListAsync(
@@ -95,6 +97,13 @@ public sealed class TrainerVerificationService(
         verification.ReviewedAt = now;
         verification.RejectionReason = target == TrainerVerificationStatus.Rejected ? trimmedReason : null;
 
+        var rejected = target == TrainerVerificationStatus.Rejected;
+        notifications.Stage(
+            verification.TrainerId,
+            NotificationType.TrainerVerificationResult,
+            rejected ? NotificationMessages.VerificationRejectedTitle : NotificationMessages.VerificationApprovedTitle,
+            rejected ? NotificationMessages.VerificationRejectedBody(trimmedReason!) : NotificationMessages.VerificationApprovedBody);
+
         try
         {
             await context.SaveChangesAsync(cancellationToken);
@@ -102,6 +111,7 @@ public sealed class TrainerVerificationService(
         catch (DbUpdateConcurrencyException)
         {
             // Another admin decided between the read and the save.
+            notifications.DiscardStaged();
             throw new ConflictException(AdminMessages.VerificationAlreadyDecided);
         }
 
@@ -112,6 +122,7 @@ public sealed class TrainerVerificationService(
             target,
             reviewerId);
 
+        await notifications.PushStagedAsync(cancellationToken);
         await SendEmailAsync(verification, trimmedReason, now, cancellationToken);
         return await GetResponseAsync(verification, cancellationToken);
     }

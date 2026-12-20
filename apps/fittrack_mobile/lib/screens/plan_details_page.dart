@@ -82,8 +82,9 @@ class _PlanDetailsPageState extends State<PlanDetailsPage> {
       if (mounted) {
         setState(() => _plan = plan);
       }
-    } on ApiException {
+    } on ApiException catch (error) {
       // The old details stay on screen; the next open reads them again.
+      debugPrint('Reading the plan again failed: ${error.message}');
     }
   }
 

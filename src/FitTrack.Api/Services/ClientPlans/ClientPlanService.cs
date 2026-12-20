@@ -8,6 +8,7 @@ using FitTrack.Api.Entities.Enums;
 using FitTrack.Api.Exceptions;
 using FitTrack.Api.Services.CurrentUser;
 using FitTrack.Api.Services.Messaging;
+using FitTrack.Api.Services.Notifications;
 using FitTrack.Api.Services.Payments;
 using FitTrack.Contracts.Messaging;
 using Microsoft.EntityFrameworkCore;
@@ -23,6 +24,7 @@ public sealed partial class ClientPlanService(
     IPaymentService payments,
     IClientPlanStateMachine stateMachine,
     IEmailPublisher emailPublisher,
+    INotificationService notifications,
     ILogger<ClientPlanService> logger) : IClientPlanService
 {
     private ClientPlanActor Actor => new(currentUser.UserId, currentUser.Role ?? string.Empty);

@@ -8,6 +8,7 @@ class PageAppBar extends StatelessWidget implements PreferredSizeWidget {
     required this.title,
     this.confirmClose,
     this.blockedReason,
+    this.actions = const [],
   });
 
   final String title;
@@ -19,6 +20,9 @@ class PageAppBar extends StatelessWidget implements PreferredSizeWidget {
   /// Why the page cannot be left right now. When set, Back and X are disabled
   /// and show it as their tooltip.
   final String? blockedReason;
+
+  /// Buttons at the right edge, left of the X.
+  final List<Widget> actions;
 
   @override
   Size get preferredSize => const Size.fromHeight(kToolbarHeight);
@@ -40,6 +44,7 @@ class PageAppBar extends StatelessWidget implements PreferredSizeWidget {
           : null,
       title: Text(title),
       actions: [
+        ...actions,
         if (isPushed)
           IconButton(
             icon: const Icon(Icons.close),

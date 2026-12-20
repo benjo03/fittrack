@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:fittrack_shared/fittrack_shared.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -48,6 +50,13 @@ class _HomeShellState extends State<HomeShell> {
   late final _clientPlans = ClientPlanService(widget.client);
   late final _personalPlans = PersonalPlanService(widget.client);
   late final _exercises = ExerciseService(widget.client);
+  late final _notifications = NotificationCenter(
+    service: NotificationService(widget.client),
+    link: SignalRNotificationLink(
+      baseUrl: widget.client.baseUrl,
+      token: () => widget.client.token,
+    ),
+  );
   late final _splitTypes = ReferenceDataService(
     widget.client,
     ReferenceDataService.splitTypesPath,
@@ -61,11 +70,13 @@ class _HomeShellState extends State<HomeShell> {
   void initState() {
     super.initState();
     _clientPlans.changed.addListener(_onPurchaseChanged);
+    unawaited(_notifications.start());
   }
 
   @override
   void dispose() {
     _clientPlans.changed.removeListener(_onPurchaseChanged);
+    _notifications.dispose();
     super.dispose();
   }
 
@@ -90,7 +101,19 @@ class _HomeShellState extends State<HomeShell> {
     final tab = tabs[_index];
 
     return Scaffold(
-      appBar: PageAppBar(title: _titles[tab]!),
+      appBar: PageAppBar(
+        title: _titles[tab]!,
+        actions: [
+          NotificationBell(
+            center: _notifications,
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => NotificationsPage(center: _notifications),
+              ),
+            ),
+          ),
+        ],
+      ),
       body: switch ((tab, user.role)) {
         (_Tab.home, AppRoles.trainer) => TrainerHomeScreen(
           session: widget.session,
