@@ -8,27 +8,59 @@ namespace FitTrack.Api.Services.Payments;
 
 public sealed class ClientPlanStateMachine(FitTrackDbContext context) : IClientPlanStateMachine
 {
-    private static readonly IReadOnlyDictionary<ClientPlanStatus, ClientPlanStatus[]> Allowed =
-        new Dictionary<ClientPlanStatus, ClientPlanStatus[]>
+    private const int DaysPerWeek = 7;
+
+    // The one table of allowed changes and of who may make them. A trainer and a client must also own the plan.
+    private static readonly IReadOnlyDictionary<(ClientPlanStatus From, ClientPlanStatus To), string[]> Allowed =
+        new Dictionary<(ClientPlanStatus, ClientPlanStatus), string[]>
         {
-            [ClientPlanStatus.Pending] = [ClientPlanStatus.Cancelled],
+            [(ClientPlanStatus.Pending, ClientPlanStatus.Confirmed)] = [AppRoles.Trainer],
+            [(ClientPlanStatus.Pending, ClientPlanStatus.Cancelled)] = [AppRoles.Trainer, AppRoles.Client, AppRoles.Admin],
+            [(ClientPlanStatus.Confirmed, ClientPlanStatus.Cancelled)] = [AppRoles.Trainer, AppRoles.Client, AppRoles.Admin],
+            [(ClientPlanStatus.Confirmed, ClientPlanStatus.Completed)] = [AppRoles.Trainer, AppRoles.Client],
         };
 
-    public void Apply(ClientPlan plan, ClientPlanStatus target, int changedById, string? reason)
+    public void Apply(ClientPlan plan, ClientPlanStatus target, ClientPlanActor actor, string? reason)
     {
         var from = plan.Status;
-        if (!Allowed.TryGetValue(from, out var targets) || !targets.Contains(target))
+        if (!Allowed.TryGetValue((from, target), out var roles))
         {
-            throw new BusinessException(string.Format(PaymentMessages.TransitionNotAllowedFormat, from, target));
+            throw new BusinessException(ClientPlanMessages.TransitionNotAllowed(from, target));
+        }
+
+        if (!roles.Contains(actor.Role) || !OwnsPlan(plan, actor))
+        {
+            throw new ForbiddenException(ClientPlanMessages.ActionForbidden);
+        }
+
+        var trimmedReason = reason?.Trim();
+        if (target == ClientPlanStatus.Cancelled && string.IsNullOrEmpty(trimmedReason))
+        {
+            throw new BusinessException(
+                ClientPlanMessages.ReasonRequired,
+                new Dictionary<string, string[]> { [ClientPlanMessages.ReasonField] = [ClientPlanMessages.ReasonRequired] });
         }
 
         var now = DateTime.UtcNow;
         plan.Status = target;
-        if (target == ClientPlanStatus.Cancelled)
+        switch (target)
         {
-            plan.CancelledById = changedById;
-            plan.CancelledAt = now;
-            plan.CancellationReason = reason;
+            case ClientPlanStatus.Confirmed:
+                var start = DateOnly.FromDateTime(now);
+                plan.StartDate = start;
+                // The last day of the plan: a plan of one week that starts today ends six days from today.
+                plan.EndDate = start.AddDays((plan.Plan.DurationWeeks * DaysPerWeek) - 1);
+                plan.ApprovedById = actor.UserId;
+                plan.ApprovedAt = now;
+                break;
+            case ClientPlanStatus.Cancelled:
+                plan.CancelledById = actor.UserId;
+                plan.CancelledAt = now;
+                plan.CancellationReason = trimmedReason;
+                break;
+            case ClientPlanStatus.Completed:
+                plan.CompletedAt = now;
+                break;
         }
 
         context.ClientPlanStatusChanges.Add(new ClientPlanStatusChange
@@ -36,9 +68,16 @@ public sealed class ClientPlanStateMachine(FitTrackDbContext context) : IClientP
             ClientPlan = plan,
             FromStatus = from,
             ToStatus = target,
-            ChangedById = changedById,
+            ChangedById = actor.UserId,
             ChangedAt = now,
-            Reason = reason,
+            Reason = trimmedReason,
         });
     }
+
+    private static bool OwnsPlan(ClientPlan plan, ClientPlanActor actor) => actor.Role switch
+    {
+        AppRoles.Client => plan.ClientId == actor.UserId,
+        AppRoles.Trainer => plan.Plan.TrainerId == actor.UserId,
+        _ => true,
+    };
 }

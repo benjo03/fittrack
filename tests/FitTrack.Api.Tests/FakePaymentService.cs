@@ -19,6 +19,25 @@ internal sealed class FakePaymentService : IPaymentService
 
     public bool WebhookConfigured { get; set; } = true;
 
+    // Calls that reached the provider, with the amount in the smallest unit and the idempotency key.
+    public List<(string ExternalId, long AmountMinor, string Key)> Refunds { get; } = [];
+
+    // Like the provider, the same key returns the refund that already exists.
+    private readonly ConcurrentDictionary<string, RefundInfo> _refundsByKey = new();
+
+    public bool RefundFails { get; set; }
+
+    public Task<RefundInfo> RefundAsync(string externalId, long amountMinor, string idempotencyKey, CancellationToken cancellationToken)
+    {
+        if (RefundFails)
+        {
+            throw new BusinessException(PaymentMessages.ProviderUnavailable);
+        }
+
+        Refunds.Add((externalId, amountMinor, idempotencyKey));
+        return Task.FromResult(_refundsByKey.GetOrAdd(idempotencyKey, key => new RefundInfo($"re_fake_{_refundsByKey.Count + 1}", amountMinor)));
+    }
+
     public Task<PaymentIntentInfo> CreateIntentAsync(CreatePaymentIntentRequest request, CancellationToken cancellationToken)
     {
         CreateCalls++;
@@ -40,7 +59,7 @@ internal sealed class FakePaymentService : IPaymentService
     {
         CancelCalls++;
         var intent = _intents[externalId];
-        if (intent.State == PaymentIntentState.Succeeded)
+        if (intent.State is PaymentIntentState.Succeeded or PaymentIntentState.Canceled)
         {
             throw new BusinessException(PaymentMessages.ProviderUnavailable);
         }

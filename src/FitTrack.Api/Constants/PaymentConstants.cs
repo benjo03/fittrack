@@ -12,6 +12,9 @@ public static class PaymentConstants
     public const string PaymentIntentSucceededEvent = "payment_intent.succeeded";
     public const string ClientPlanMetadataKey = "clientPlanId";
     public const string PaymentMetadataKey = "paymentId";
+    public const string RefundKeyPrefix = "fittrack-refund-";
+    public const string ChargeAlreadyRefundedCode = "charge_already_refunded";
+    public const string RefundSucceededStatus = "succeeded";
     public const string IdempotencyKeyPrefix = "fittrack-purchase-";
 
     public const string SecretKeyPattern = "^sk_test_.+";

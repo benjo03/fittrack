@@ -1,6 +1,7 @@
 import 'package:fittrack_shared/fittrack_shared.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'client_plans_screen.dart';
 import 'exercises_screen.dart';
 import 'home_screen.dart';
 import 'reference_data_labels.dart';
@@ -44,6 +45,7 @@ class _HomeShellState extends State<HomeShell> {
 
   late final _verifications = TrainerVerificationService(widget.client);
   late final _users = AdminUserService(widget.client);
+  late final _clientPlans = ClientPlanService(widget.client);
 
   Widget _exercisesScreen({int? muscleGroupId, int? equipmentTypeId}) =>
       ExercisesScreen(
@@ -64,6 +66,11 @@ class _HomeShellState extends State<HomeShell> {
       title: 'Verifikacija trenera',
       icon: Icons.verified_user_outlined,
       build: () => TrainerVerificationsScreen(service: _verifications),
+    ),
+    _Destination(
+      title: 'Planovi klijenata',
+      icon: Icons.assignment_outlined,
+      build: () => ClientPlansScreen(service: _clientPlans),
     ),
     _Destination(
       title: 'Korisnici',

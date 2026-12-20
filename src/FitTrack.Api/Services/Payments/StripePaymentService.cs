@@ -10,6 +10,7 @@ namespace FitTrack.Api.Services.Payments;
 public sealed class StripePaymentService : IPaymentService
 {
     private readonly PaymentIntentService _intents;
+    private readonly RefundService _refunds;
     private readonly PaymentOptions _options;
     private readonly ILogger<StripePaymentService> _logger;
 
@@ -24,6 +25,7 @@ public sealed class StripePaymentService : IPaymentService
             _options.StripeSecretKey,
             httpClient: new SystemNetHttpClient(httpClientFactory.CreateClient(nameof(StripePaymentService))));
         _intents = new PaymentIntentService(client);
+        _refunds = new RefundService(client);
     }
 
     public async Task<PaymentIntentInfo> CreateIntentAsync(CreatePaymentIntentRequest request, CancellationToken cancellationToken)
@@ -54,6 +56,39 @@ public sealed class StripePaymentService : IPaymentService
 
     public Task<PaymentIntentInfo> CancelIntentAsync(string externalId, CancellationToken cancellationToken) =>
         CallAsync(async () => ToInfo(await _intents.CancelAsync(externalId, cancellationToken: cancellationToken)));
+
+    public async Task<RefundInfo> RefundAsync(
+        string externalId,
+        long amountMinor,
+        string idempotencyKey,
+        CancellationToken cancellationToken)
+    {
+        var createOptions = new RefundCreateOptions { PaymentIntent = externalId, Amount = amountMinor };
+        var requestOptions = new RequestOptions { IdempotencyKey = idempotencyKey };
+
+        try
+        {
+            return await CallAsync(async () =>
+            {
+                var refund = await _refunds.CreateAsync(createOptions, requestOptions, cancellationToken);
+                return new RefundInfo(refund.Id, refund.Amount);
+            });
+        }
+        catch (StripeAlreadyRefundedException)
+        {
+            // The key is forgotten after 24 hours. A refund that is already there counts as done: use it.
+            var existing = await CallAsync(async () =>
+            {
+                var list = await _refunds.ListAsync(
+                    new RefundListOptions { PaymentIntent = externalId },
+                    cancellationToken: cancellationToken);
+                return list.Data.FirstOrDefault(refund => refund.Status == PaymentConstants.RefundSucceededStatus);
+            });
+            return existing is null
+                ? throw new BusinessException(PaymentMessages.ProviderUnavailable)
+                : new RefundInfo(existing.Id, existing.Amount);
+        }
+    }
 
     public PaymentIntentInfo? ReadSucceededEvent(string payload, string? signatureHeader)
     {
@@ -92,11 +127,15 @@ public sealed class StripePaymentService : IPaymentService
     public static long ToMinorUnits(decimal amount) =>
         decimal.ToInt64(decimal.Round(amount * PaymentConstants.MinorUnitsPerUnit, 0, MidpointRounding.AwayFromZero));
 
-    private async Task<PaymentIntentInfo> CallAsync(Func<Task<PaymentIntentInfo>> call)
+    private async Task<T> CallAsync<T>(Func<Task<T>> call)
     {
         try
         {
             return await call();
+        }
+        catch (StripeException exception) when (exception.StripeError?.Code == PaymentConstants.ChargeAlreadyRefundedCode)
+        {
+            throw new StripeAlreadyRefundedException();
         }
         catch (StripeException exception)
         {
@@ -107,6 +146,11 @@ public sealed class StripePaymentService : IPaymentService
                 exception.StripeError?.Message ?? exception.Message);
             throw new BusinessException(PaymentMessages.ProviderUnavailable);
         }
+    }
+
+    // Raised inside this class only, to tell "already refunded" from every other provider failure.
+    private sealed class StripeAlreadyRefundedException : Exception
+    {
     }
 
     private static PaymentIntentInfo ToInfo(PaymentIntent intent) => new(

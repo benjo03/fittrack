@@ -605,7 +605,7 @@ public sealed class PaymentTests
             var plan = await context.ClientPlans.SingleAsync();
             var machine = new ClientPlanStateMachine(context);
 
-            Assert.Throws<BusinessException>(() => machine.Apply(plan, ClientPlanStatus.Confirmed, session.ClientId, null));
+            Assert.Throws<BusinessException>(() => machine.Apply(plan, ClientPlanStatus.Completed, new ClientPlanActor(session.ClientId, AppRoles.Client), null));
             Assert.Equal(ClientPlanStatus.Pending, plan.Status);
         });
     }

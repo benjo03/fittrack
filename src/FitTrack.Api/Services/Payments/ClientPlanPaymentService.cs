@@ -83,7 +83,11 @@ public sealed partial class ClientPlanPaymentService(
         }
 
         payment.Status = PaymentStatus.Failed;
-        stateMachine.Apply(existing, ClientPlanStatus.Cancelled, clientId, PaymentMessages.UnpaidPurchaseExpiredReason);
+        stateMachine.Apply(
+            existing,
+            ClientPlanStatus.Cancelled,
+            new ClientPlanActor(clientId, AppRoles.Client),
+            PaymentMessages.UnpaidPurchaseExpiredReason);
         await context.SaveChangesAsync(cancellationToken);
         logger.LogInformation("Unpaid purchase {ClientPlanId} was replaced by a new attempt", existing.Id);
         return null;

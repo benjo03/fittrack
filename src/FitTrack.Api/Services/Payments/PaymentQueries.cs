@@ -4,11 +4,17 @@ using FitTrack.Api.Entities.Enums;
 namespace FitTrack.Api.Services.Payments;
 
 // "Paid" means one thing everywhere: the ClientPlan has a Completed payment. A Pending ClientPlan can be unpaid
-// or paid; the trainer requests of step 3.5 must list only the paid ones.
+// or paid; a trainer only ever sees the paid ones. A refunded payment was paid too, so the trainer still sees the
+// requests he rejected or cancelled.
 public static class PaymentQueries
 {
     public static IQueryable<int> PaidClientPlanIds(FitTrackDbContext context) =>
         context.Payments
             .Where(payment => payment.Status == PaymentStatus.Completed)
+            .Select(payment => payment.ClientPlanId);
+
+    public static IQueryable<int> PaidOrRefundedClientPlanIds(FitTrackDbContext context) =>
+        context.Payments
+            .Where(payment => payment.Status == PaymentStatus.Completed || payment.Status == PaymentStatus.Refunded)
             .Select(payment => payment.ClientPlanId);
 }

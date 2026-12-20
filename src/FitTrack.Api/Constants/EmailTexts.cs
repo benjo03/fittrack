@@ -12,6 +12,9 @@ public static class EmailTexts
     public const string TrainerVerifiedSubject = "FitTrack: vaš trenerski račun je verifikovan";
     public const string TrainerRejectedSubject = "FitTrack: zahtjev za trenerski račun je odbijen";
     public const string PaymentReceiptSubject = "FitTrack: potvrda o plaćanju";
+    public const string PlanAcceptedSubject = "FitTrack: trener je prihvatio vaš zahtjev";
+    public const string PlanRejectedSubject = "FitTrack: trener je odbio vaš zahtjev";
+    public const string PlanCancelledSubject = "FitTrack: plan je otkazan";
 
     public static string PasswordResetBody(string firstName, string code, int expiryMinutes) =>
         $"""
@@ -36,6 +39,50 @@ public static class EmailTexts
         Pozdrav {firstName},
 
         Vaš zahtjev za trenerski račun je odbijen ({reviewedAtUtc.ToString(DateFormat, CultureInfo.InvariantCulture)}).
+
+        Razlog:
+        {reason}
+        """;
+
+    public static string PlanAcceptedBody(string firstName, string planName, string startDate, string endDate) =>
+        $"""
+        Pozdrav {firstName},
+
+        Trener je prihvatio vaš zahtjev za plan „{planName}“.
+        Plan traje od {startDate} do {endDate}.
+        Vaša kopija plana je spremna u aplikaciji.
+        """;
+
+    public static string PlanCancelledClientBody(
+        string firstName,
+        string planName,
+        string byWhom,
+        string reason,
+        bool rejected,
+        string? refundText)
+    {
+        var action = rejected ? "odbijen" : "otkazan";
+        var refundLine = refundText is null
+            ? "Plaćanje nije bilo izvršeno, pa povrat novca nije potreban."
+            : $"Vraćen vam je cijeli uplaćeni iznos: {refundText}. Povrat se na računu pojavljuje u roku od nekoliko radnih dana.";
+
+        return $"""
+            Pozdrav {firstName},
+
+            Plan „{planName}“ je {action}. Radnju je izvršio: {byWhom}.
+
+            Razlog:
+            {reason}
+
+            {refundLine}
+            """;
+    }
+
+    public static string PlanCancelledTrainerBody(string firstName, string planName, string clientName, string byWhom, string reason) =>
+        $"""
+        Pozdrav {firstName},
+
+        Plan „{planName}“ klijenta {clientName} je otkazan. Radnju je izvršio: {byWhom}.
 
         Razlog:
         {reason}

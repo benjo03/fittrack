@@ -31,6 +31,10 @@ abstract final class Validators {
   static const rejectionReasonRequiredMessage = 'Razlog odbijanja je obavezan.';
   static const rejectionReasonTooLongMessage =
       'Razlog može imati najviše $rejectionReasonMaxLength znakova.';
+  static const reasonMaxLength = 1000;
+  static const reasonRequiredMessage = 'Razlog je obavezan.';
+  static const reasonTooLongMessage =
+      'Razlog može imati najviše $reasonMaxLength znakova.';
   static const referenceNameMaxLength = 100;
   static const referenceNameRequiredMessage = 'Naziv je obavezan.';
   static const referenceNameTooLongMessage =
@@ -119,6 +123,15 @@ abstract final class Validators {
     return text.length > rejectionReasonMaxLength
         ? rejectionReasonTooLongMessage
         : null;
+  }
+
+  /// The reason of a reject or a cancel of a purchase.
+  static String? reason(String? value) {
+    final text = value?.trim() ?? '';
+    if (text.isEmpty) {
+      return reasonRequiredMessage;
+    }
+    return text.length > reasonMaxLength ? reasonTooLongMessage : null;
   }
 
   /// The name of a muscle group, equipment type or split type.

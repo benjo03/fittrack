@@ -12,5 +12,4 @@ public static class PaymentMessages
     public const string WebhookSignatureInvalid = "Potpis webhook zahtjeva nije ispravan.";
     public const string UnpaidPurchaseExpiredReason = "Plaćanje nije završeno u roku od jednog sata.";
     public const string PlanRequired = "Odaberite plan za kupovinu.";
-    public const string TransitionNotAllowedFormat = "Status plana se ne može promijeniti iz „{0}“ u „{1}“.";
 }

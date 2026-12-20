@@ -18,6 +18,8 @@ public sealed class ClientPlanConfiguration : IEntityTypeConfiguration<ClientPla
         builder.HasOne(x => x.PersonalPlan).WithMany().HasForeignKey(x => x.PersonalPlanId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne(x => x.CancelledBy).WithMany().HasForeignKey(x => x.CancelledById).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne(x => x.ApprovedBy).WithMany().HasForeignKey(x => x.ApprovedById).OnDelete(DeleteBehavior.Restrict);
+        // Two requests that change the same purchase at once: the second save finds a changed status and fails.
+        builder.Property(x => x.Status).IsConcurrencyToken();
         builder.HasIndex(x => new { x.ClientId, x.PlanId })
             .IsUnique()
             .HasFilter($"[Status] IN ({(int)ClientPlanStatus.Pending}, {(int)ClientPlanStatus.Confirmed})");

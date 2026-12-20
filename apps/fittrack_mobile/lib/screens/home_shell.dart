@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'account_screen.dart';
 import 'client_home_screen.dart';
+import 'client_plan_list_screen.dart';
 import 'plan_catalog_screen.dart';
 import 'trainer_home_screen.dart';
 import 'trainer_plans_screen.dart';
@@ -18,19 +19,23 @@ class HomeShell extends StatefulWidget {
   State<HomeShell> createState() => _HomeShellState();
 }
 
-enum _Tab { home, plans, catalog, account }
+enum _Tab { home, plans, requests, catalog, myPlans, account }
 
 class _HomeShellState extends State<HomeShell> {
   static const _titles = {
     _Tab.home: 'Početna',
     _Tab.plans: 'Planovi',
+    _Tab.requests: 'Zahtjevi',
     _Tab.catalog: 'Planovi',
+    _Tab.myPlans: 'Moji planovi',
     _Tab.account: 'Nalog',
   };
   static const _icons = {
     _Tab.home: (Icons.home_outlined, Icons.home),
     _Tab.plans: (Icons.list_alt_outlined, Icons.list_alt),
+    _Tab.requests: (Icons.inbox_outlined, Icons.inbox),
     _Tab.catalog: (Icons.storefront_outlined, Icons.storefront),
+    _Tab.myPlans: (Icons.assignment_outlined, Icons.assignment),
     _Tab.account: (Icons.person_outline, Icons.person),
   };
 
@@ -39,6 +44,7 @@ class _HomeShellState extends State<HomeShell> {
   // One service for all plan screens, so loaded exercise images are cached once.
   late final _plans = PlanService(widget.client);
   late final _catalog = PlanCatalogService(widget.client);
+  late final _clientPlans = ClientPlanService(widget.client);
   late final _exercises = ExerciseService(widget.client);
   late final _splitTypes = ReferenceDataService(
     widget.client,
@@ -50,6 +56,22 @@ class _HomeShellState extends State<HomeShell> {
   );
 
   @override
+  void initState() {
+    super.initState();
+    _clientPlans.changed.addListener(_onPurchaseChanged);
+  }
+
+  @override
+  void dispose() {
+    _clientPlans.changed.removeListener(_onPurchaseChanged);
+    super.dispose();
+  }
+
+  // A cancelled purchase is no longer "Plaćeno" in the catalog: its screens
+  // read their lists again, like after a payment.
+  void _onPurchaseChanged() => _catalog.paymentsCompleted.value++;
+
+  @override
   Widget build(BuildContext context) {
     final user = widget.session.user;
     // Signing out clears the user just before this page is replaced.
@@ -59,8 +81,8 @@ class _HomeShellState extends State<HomeShell> {
 
     final tabs = [
       _Tab.home,
-      if (user.role == AppRoles.trainer) _Tab.plans,
-      if (user.role == AppRoles.client) _Tab.catalog,
+      if (user.role == AppRoles.trainer) ...[_Tab.plans, _Tab.requests],
+      if (user.role == AppRoles.client) ...[_Tab.catalog, _Tab.myPlans],
       _Tab.account,
     ];
     final tab = tabs[_index];
@@ -78,6 +100,14 @@ class _HomeShellState extends State<HomeShell> {
           exercises: _exercises,
           splitTypes: _splitTypes,
           muscleGroups: _muscleGroups,
+        ),
+        (_Tab.requests, _) => ClientPlanListScreen(
+          service: _clientPlans,
+          mode: ClientPlanListMode.trainer,
+        ),
+        (_Tab.myPlans, _) => ClientPlanListScreen(
+          service: _clientPlans,
+          mode: ClientPlanListMode.client,
         ),
         (_Tab.catalog, _) => PlanCatalogScreen(
           catalog: _catalog,

@@ -451,6 +451,25 @@ void main() {
     expect(find.text('Vaš trenerski nalog je verifikovan.'), findsOneWidget);
   });
 
+  testWidgets('a client has "Moji planovi" and a trainer has "Zahtjevi"', (
+    tester,
+  ) async {
+    final client = App();
+    await client.pump(tester, storedToken: 'saved');
+    expect(find.text('Moji planovi'), findsOneWidget);
+    expect(find.text('Zahtjevi'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+
+    final trainer = App()
+      ..auth.signedInUser = user(
+        AppRoles.trainer,
+        TrainerVerificationStatuses.verified,
+      );
+    await trainer.pump(tester, storedToken: 'saved');
+    expect(find.text('Zahtjevi'), findsOneWidget);
+    expect(find.text('Moji planovi'), findsNothing);
+  });
+
   testWidgets('an admin is refused', (tester) async {
     final app = App()..auth.signedInUser = user(AppRoles.admin);
     await app.pump(tester);
