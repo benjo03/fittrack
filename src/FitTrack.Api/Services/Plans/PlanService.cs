@@ -222,13 +222,40 @@ public sealed class PlanService(
                 .Where(workout => workout.PlanId == id)
                 .OrderBy(workout => workout.Order)
                 .ThenBy(workout => workout.Id)
-                .Select(workout => new { workout.Id, workout.Name, workout.Order, Count = workout.Exercises.Count })
+                .Select(workout => new
+                {
+                    workout.Id,
+                    workout.Name,
+                    workout.Order,
+                    Exercises = workout.Exercises
+                        .OrderBy(exercise => exercise.Order)
+                        .ThenBy(exercise => exercise.Id)
+                        .Select(exercise => new
+                        {
+                            exercise.Id,
+                            exercise.ExerciseId,
+                            exercise.Exercise.Name,
+                            MuscleGroupName = exercise.Exercise.MuscleGroup.Name,
+                            exercise.Exercise.ImagePath,
+                            exercise.Order,
+                        })
+                        .ToList(),
+                })
                 .ToListAsync(cancellationToken);
 
             return PlanMappings.ToPreviewResponse(
                 plan,
                 rating,
-                previews.Select(workout => PlanMappings.ToPreviewWorkout(workout.Id, workout.Name, workout.Order, workout.Count)).ToList());
+                previews
+                    .Select(workout => PlanMappings.ToPreviewWorkout(
+                        workout.Id,
+                        workout.Name,
+                        workout.Order,
+                        workout.Exercises
+                            .Select(exercise => PlanMappings.ToPreviewExercise(
+                                exercise.Id, exercise.ExerciseId, exercise.Name, exercise.MuscleGroupName, exercise.ImagePath, exercise.Order))
+                            .ToList()))
+                    .ToList());
         }
 
         plan.Workouts = await context.PlanWorkouts

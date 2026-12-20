@@ -29,6 +29,11 @@ public sealed class PlanCatalogService(FitTrackDbContext context) : IPlanCatalog
             plans = plans.Where(plan => plan.SplitTypeId == splitTypeId);
         }
 
+        if (filter.TrainerId is { } trainerId)
+        {
+            plans = plans.Where(plan => plan.TrainerId == trainerId);
+        }
+
         if (filter.MinWeeks is { } minWeeks)
         {
             plans = plans.Where(plan => plan.DurationWeeks >= minWeeks);
@@ -76,6 +81,7 @@ public sealed class PlanCatalogService(FitTrackDbContext context) : IPlanCatalog
                 item.Plan.SplitType.Name,
                 item.Plan.DurationWeeks,
                 item.Plan.Price,
+                item.Plan.TrainerId,
                 item.Plan.Trainer.FirstName + " " + item.Plan.Trainer.LastName,
                 item.Plan.Workouts.Count,
                 item.Average,
@@ -94,6 +100,7 @@ public sealed class PlanCatalogService(FitTrackDbContext context) : IPlanCatalog
                     row.DurationWeeks,
                     row.Price,
                     ImageUrl: null,
+                    row.TrainerId,
                     row.TrainerName,
                     row.WorkoutCount,
                     row.Average is { } average ? PlanMappings.RoundRating(average) : null,
@@ -113,6 +120,7 @@ public sealed class PlanCatalogService(FitTrackDbContext context) : IPlanCatalog
         string SplitTypeName,
         int DurationWeeks,
         decimal Price,
+        int TrainerId,
         string TrainerName,
         int WorkoutCount,
         double? Average,

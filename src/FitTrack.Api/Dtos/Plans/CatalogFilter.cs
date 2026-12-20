@@ -10,6 +10,8 @@ public sealed class CatalogFilter : IValidatableObject
 
     public int? SplitTypeId { get; init; }
 
+    public int? TrainerId { get; init; }
+
     public int? MinWeeks { get; init; }
 
     public int? MaxWeeks { get; init; }

@@ -21,6 +21,14 @@ abstract final class PlanValidators {
   static const repsRangeMessage =
       'Gornja granica ne smije biti manja od donje.';
 
+  static const weeksRangeMessage =
+      'Najmanji broj sedmica ne smije biti veći od najvećeg.';
+  static const priceRangeMessage =
+      'Najmanja cijena ne smije biti veća od najveće.';
+
+  /// Not an API message: a filter price may be 0, a plan price may not.
+  static const filterPriceMessage = 'Cijena mora biti između 0,00 i 9999,99.';
+
   /// Not an API message: the server would round more decimals silently.
   static const priceDecimalsMessage =
       'Cijena može imati najviše ${PlanLimits.priceDecimals} decimale.';
@@ -73,6 +81,43 @@ abstract final class PlanValidators {
             amount > PlanLimits.maxPrice
         ? priceMessage
         : null;
+  }
+
+  /// A catalog filter field: may be left empty.
+  static String? optionalWeeks(String? value) =>
+      (value?.trim().isEmpty ?? true) ? null : weeks(value);
+
+  /// A catalog filter price: may be left empty, from 0 up to the plan maximum.
+  static String? optionalPrice(String? value) {
+    final text = value?.trim() ?? '';
+    if (text.isEmpty) {
+      return null;
+    }
+    if (!_price.hasMatch(text)) {
+      return filterPriceMessage;
+    }
+    final decimals = text.split(RegExp(r'[.,]'));
+    if (decimals.length > 1 && decimals[1].length > PlanLimits.priceDecimals) {
+      return priceDecimalsMessage;
+    }
+    final amount = parsePrice(text);
+    return amount == null || amount > PlanLimits.maxPrice
+        ? filterPriceMessage
+        : null;
+  }
+
+  /// "From" above "to" of two whole numbers that were already checked.
+  static String? weeksOrder(String? from, String? to) {
+    final min = int.tryParse(from?.trim() ?? '');
+    final max = int.tryParse(to?.trim() ?? '');
+    return min != null && max != null && min > max ? weeksRangeMessage : null;
+  }
+
+  /// "From" above "to" of two prices that were already checked.
+  static String? priceOrder(String? from, String? to) {
+    final min = parsePrice(from);
+    final max = parsePrice(to);
+    return min != null && max != null && min > max ? priceRangeMessage : null;
   }
 
   /// The upper rep limit may be left out; it must not be below the lower one.

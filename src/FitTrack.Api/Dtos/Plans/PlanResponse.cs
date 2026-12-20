@@ -4,8 +4,9 @@ namespace FitTrack.Api.Dtos.Plans;
 
 // One shape for both views of a plan. The owner and the admin get the full tree: every workout carries
 // its Exercises with their sets. Everyone else gets a preview (IsPreview = true): each workout has only its
-// name and ExerciseCount, Exercises is null and no sets, reps or exercise details are sent.
-// ActiveClientCount (open purchases) is only filled in the full view. ImageUrl is null: plans have no image upload yet.
+// name, ExerciseCount and its exercises (name, muscle group, image) without sets: Sets is null, so no reps, RIR or
+// set types are sent. ActiveClientCount (open purchases) is only filled in the full view. ImageUrl is null: plans
+// have no image upload yet. TrainerId is only for calls to the trainer profile and is never shown.
 public sealed record PlanResponse(
     int Id,
     string Name,
@@ -15,6 +16,7 @@ public sealed record PlanResponse(
     int DurationWeeks,
     decimal Price,
     string? ImageUrl,
+    int TrainerId,
     string TrainerName,
     bool IsPublished,
     bool IsPreview,
@@ -38,7 +40,7 @@ public sealed record PlanExerciseResponse(
     string MuscleGroupName,
     string? ExerciseImageUrl,
     int Order,
-    IReadOnlyList<PlanSetResponse> Sets);
+    IReadOnlyList<PlanSetResponse>? Sets);
 
 public sealed record PlanSetResponse(
     int Id,

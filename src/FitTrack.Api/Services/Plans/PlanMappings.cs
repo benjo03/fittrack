@@ -16,8 +16,12 @@ public static class PlanMappings
     public static PlanResponse ToPreviewResponse(Plan plan, PlanRating rating, IReadOnlyList<PlanWorkoutResponse> workouts) =>
         ToResponse(plan, rating, activeClientCount: null, isPreview: true, workouts);
 
-    public static PlanWorkoutResponse ToPreviewWorkout(int id, string name, int order, int exerciseCount) =>
-        new(id, name, order, exerciseCount, Exercises: null);
+    public static PlanWorkoutResponse ToPreviewWorkout(int id, string name, int order, IReadOnlyList<PlanExerciseResponse> exercises) =>
+        new(id, name, order, exercises.Count, exercises);
+
+    // A preview exercise has no sets: Sets stays null, so no reps, RIR or set types leave the server.
+    public static PlanExerciseResponse ToPreviewExercise(int id, int exerciseId, string name, string muscleGroupName, string? imagePath, int order) =>
+        new(id, exerciseId, name, muscleGroupName, ExerciseMappings.ImageUrl(exerciseId, imagePath), order, Sets: null);
 
     private static PlanResponse ToResponse(
         Plan plan,
@@ -33,6 +37,7 @@ public static class PlanMappings
         plan.DurationWeeks,
         plan.Price,
         ImageUrl: null,
+        plan.TrainerId,
         plan.Trainer.FirstName + " " + plan.Trainer.LastName,
         plan.IsPublished,
         isPreview,

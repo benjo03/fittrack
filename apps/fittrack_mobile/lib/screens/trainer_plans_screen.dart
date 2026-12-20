@@ -361,7 +361,7 @@ class _TrainerPlansScreenState extends State<TrainerPlansScreen> {
                 style: theme.textTheme.bodyMedium,
               ),
               Text(
-                'Cijena: ${PlanValidators.formatPrice(plan.price)}',
+                'Cijena: ${PriceFormat.format(plan.price)}',
                 style: theme.textTheme.bodyMedium,
               ),
               if (plan.isInUse)

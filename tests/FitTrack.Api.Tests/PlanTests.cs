@@ -302,7 +302,7 @@ public sealed class PlanTests
     }
 
     [Fact]
-    public async Task Non_owners_get_a_preview_without_sets_reps_or_exercise_details()
+    public async Task Non_owners_get_a_preview_with_exercise_names_but_without_sets_reps_or_rest()
     {
         await using var session = await StartAsync();
         var id = await CreateAsync(session);
@@ -327,15 +327,29 @@ public sealed class PlanTests
             var workouts = json.GetProperty("workouts");
             Assert.Equal(["Push", "Pull"], workouts.EnumerateArray().Select(item => item.GetProperty("name").GetString()!).ToArray());
             Assert.Equal([2, 1], workouts.EnumerateArray().Select(item => item.GetProperty("exerciseCount").GetInt32()).ToArray());
-            Assert.All(workouts.EnumerateArray(), item => Assert.Equal(JsonValueKind.Null, item.GetProperty("exercises").ValueKind));
-            foreach (var forbidden in new[] { "sets", "targetReps", "targetRir", "exerciseName", "Potisak", "Zgib", "Čučanj", "setType" })
+            Assert.Equal(session.TrainerId, json.GetProperty("trainerId").GetInt32());
+
+            var exercises = workouts.EnumerateArray().Select(item => item.GetProperty("exercises")).ToArray();
+            Assert.Equal(["Potisak", "Zgib"], exercises[0].EnumerateArray().Select(item => item.GetProperty("exerciseName").GetString()!).ToArray());
+            Assert.Equal(["Čučanj"], exercises[1].EnumerateArray().Select(item => item.GetProperty("exerciseName").GetString()!).ToArray());
+            Assert.All(
+                exercises.SelectMany(list => list.EnumerateArray()),
+                item =>
+                {
+                    Assert.Equal("Grudi", item.GetProperty("muscleGroupName").GetString());
+                    Assert.True(item.TryGetProperty("exerciseImageUrl", out _));
+                    Assert.Equal(JsonValueKind.Null, item.GetProperty("sets").ValueKind);
+                });
+            foreach (var forbidden in new[] { "targetReps", "targetRepsMax", "targetRir", "setType", "isUnilateral", "rest" })
             {
-                Assert.DoesNotContain(forbidden, raw, StringComparison.Ordinal);
+                Assert.DoesNotContain(forbidden, raw, StringComparison.OrdinalIgnoreCase);
             }
         }
 
         using var owner = await session.App.SendAsync(HttpMethod.Get, $"{ApiRoutes.Plans}/{id}", session.Trainer);
-        Assert.False((await owner.ReadJsonAsync()).GetProperty("isPreview").GetBoolean());
+        var ownerJson = await owner.ReadJsonAsync();
+        Assert.False(ownerJson.GetProperty("isPreview").GetBoolean());
+        Assert.Equal(3, ownerJson.GetProperty("workouts")[0].GetProperty("exercises")[0].GetProperty("sets").GetArrayLength());
         using var admin = await session.App.SendAsync(HttpMethod.Get, $"{ApiRoutes.Plans}/{id}", session.Admin);
         Assert.False((await admin.ReadJsonAsync()).GetProperty("isPreview").GetBoolean());
     }
@@ -665,6 +679,100 @@ public sealed class PlanTests
         using var badRange = await session.App.SendAsync(HttpMethod.Get, $"{ApiRoutes.PlanCatalog}?minPrice=50&maxPrice=10", session.Client);
         Assert.Equal(HttpStatusCode.BadRequest, badRange.StatusCode);
         Assert.Equal(PlanMessages.PriceRange, FieldError(await badRange.ReadJsonAsync(), "minPrice"));
+    }
+
+    [Fact]
+    public async Task The_catalog_filters_by_trainer_and_carries_the_trainer_id()
+    {
+        await using var session = await StartAsync();
+        await PublishAsync(session, await CreateAsync(session, name: "Plan prvog"));
+        var otherId = await CreateAsync(session, session.Trainer2, name: "Plan drugog");
+        await PublishAsync(session, otherId, session.Trainer2);
+
+        using var response = await session.App.SendAsync(HttpMethod.Get, $"{ApiRoutes.PlanCatalog}?trainerId={session.TrainerId}", session.Client);
+        var items = (await response.ReadJsonAsync()).GetProperty("items");
+
+        Assert.Equal(1, items.GetArrayLength());
+        Assert.Equal("Plan prvog", items[0].GetProperty("name").GetString());
+        Assert.Equal(session.TrainerId, items[0].GetProperty("trainerId").GetInt32());
+    }
+
+    [Fact]
+    public async Task The_trainer_profile_shows_rating_and_published_plans_and_no_contact_data()
+    {
+        await using var session = await StartAsync();
+        var first = await CreateAsync(session, name: "Prvi");
+        await PublishAsync(session, first);
+        await CreateAsync(session, name: "Nacrt");
+        await session.App.WithDbAsync(async context =>
+        {
+            foreach (var rating in new[] { 5, 4, 4 })
+            {
+                var clientPlan = new ClientPlan { ClientId = session.ClientId, PlanId = first, Status = ClientPlanStatus.Completed, CreatedAt = DateTime.UtcNow };
+                context.Reviews.Add(new Review { ClientPlan = clientPlan, Rating = rating, CreatedAt = DateTime.UtcNow });
+            }
+
+            (await context.Users.SingleAsync(user => user.Id == session.TrainerId)).Bio = "Certificirani trener.";
+            await context.SaveChangesAsync();
+        });
+
+        using var response = await session.App.SendAsync(HttpMethod.Get, $"{ApiRoutes.Trainers}/{session.TrainerId}", session.Client);
+        var raw = await response.Content.ReadAsStringAsync();
+        var json = JsonDocument.Parse(raw).RootElement;
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("Amar Test", json.GetProperty("name").GetString());
+        Assert.Equal("Certificirani trener.", json.GetProperty("bio").GetString());
+        Assert.Equal(4.3, json.GetProperty("averageRating").GetDouble());
+        Assert.Equal(3, json.GetProperty("reviewCount").GetInt32());
+        Assert.Equal(1, json.GetProperty("publishedPlanCount").GetInt32());
+        foreach (var forbidden in new[] { "email", "phone", "username", "passwordHash", "example.com" })
+        {
+            Assert.DoesNotContain(forbidden, raw, StringComparison.OrdinalIgnoreCase);
+        }
+
+        using var admin = await session.App.SendAsync(HttpMethod.Get, $"{ApiRoutes.Trainers}/{session.TrainerId}", session.Admin);
+        Assert.Equal(HttpStatusCode.OK, admin.StatusCode);
+    }
+
+    [Fact]
+    public async Task A_trainer_without_reviews_has_no_rating()
+    {
+        await using var session = await StartAsync();
+        var trainer2Id = await session.App.UserIdAsync("trainer2");
+
+        using var response = await session.App.SendAsync(HttpMethod.Get, $"{ApiRoutes.Trainers}/{trainer2Id}", session.Client);
+        var json = await response.ReadJsonAsync();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(JsonValueKind.Null, json.GetProperty("averageRating").ValueKind);
+        Assert.Equal(0, json.GetProperty("reviewCount").GetInt32());
+        Assert.Equal(0, json.GetProperty("publishedPlanCount").GetInt32());
+    }
+
+    [Fact]
+    public async Task The_trainer_profile_is_404_for_a_client_an_inactive_an_unverified_and_a_missing_trainer()
+    {
+        await using var session = await StartAsync();
+        var pendingId = await session.App.UserIdAsync("trainer3");
+        var trainer2Id = await session.App.UserIdAsync("trainer2");
+        await session.App.WithDbAsync(async context =>
+        {
+            (await context.Users.SingleAsync(user => user.Id == trainer2Id)).IsActive = false;
+            await context.SaveChangesAsync();
+        });
+
+        foreach (var id in new[] { session.ClientId, pendingId, trainer2Id, 99999 })
+        {
+            using var response = await session.App.SendAsync(HttpMethod.Get, $"{ApiRoutes.Trainers}/{id}", session.Client);
+            Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+            Assert.Equal(PlanMessages.TrainerNotFound, (await response.ReadJsonAsync()).GetProperty("detail").GetString());
+        }
+
+        using var asTrainer = await session.App.SendAsync(HttpMethod.Get, $"{ApiRoutes.Trainers}/{session.TrainerId}", session.Trainer);
+        Assert.Equal(HttpStatusCode.Forbidden, asTrainer.StatusCode);
+        using var anonymous = await session.App.SendAsync(HttpMethod.Get, $"{ApiRoutes.Trainers}/{session.TrainerId}", null);
+        Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
     }
 
     [Fact]

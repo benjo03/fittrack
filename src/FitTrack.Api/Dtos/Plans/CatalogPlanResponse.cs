@@ -9,6 +9,7 @@ public sealed record CatalogPlanResponse(
     int DurationWeeks,
     decimal Price,
     string? ImageUrl,
+    int TrainerId,
     string TrainerName,
     int WorkoutCount,
     double? AverageRating,

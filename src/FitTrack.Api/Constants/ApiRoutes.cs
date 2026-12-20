@@ -12,4 +12,5 @@ public static class ApiRoutes
     public const string Users = "/users";
     public const string Plans = "/plans";
     public const string PlanCatalog = "/plan-catalog";
+    public const string Trainers = "/trainers";
 }

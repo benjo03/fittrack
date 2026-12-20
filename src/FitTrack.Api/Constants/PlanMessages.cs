@@ -3,6 +3,7 @@ namespace FitTrack.Api.Constants;
 public static class PlanMessages
 {
     public const string NotFound = "Plan nije pronađen.";
+    public const string TrainerNotFound = "Trener nije pronađen.";
     public const string NotOwner = "Ovaj plan pripada drugom treneru.";
     public const string TrainerNotVerified = "Samo verifikovani treneri mogu kreirati, mijenjati i objavljivati planove.";
     public const string InUseFormat = "Plan se ne može obrisati jer ima aktivne klijente (broj aktivnih kupovina: {0}).";

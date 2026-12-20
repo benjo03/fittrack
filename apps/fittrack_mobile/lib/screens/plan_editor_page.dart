@@ -492,6 +492,7 @@ class _PlanEditorPageState extends State<PlanEditorPage>
                 decoration: const InputDecoration(
                   labelText: 'Cijena',
                   helperText: 'Npr. 9,99',
+                  suffixText: PriceFormat.currencyLabel,
                 ),
                 keyboardType: const TextInputType.numberWithOptions(
                   decimal: true,

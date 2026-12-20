@@ -7,6 +7,7 @@ public static class PlanRegistration
         services.AddScoped<IVerifiedTrainerGuard, VerifiedTrainerGuard>();
         services.AddScoped<IPlanService, PlanService>();
         services.AddScoped<IPlanCatalogService, PlanCatalogService>();
+        services.AddScoped<ITrainerProfileService, TrainerProfileService>();
         return services;
     }
 }
