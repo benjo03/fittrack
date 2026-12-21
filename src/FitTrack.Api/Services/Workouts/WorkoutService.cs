@@ -1,6 +1,7 @@
 using System.Globalization;
 using FitTrack.Api.Constants;
 using FitTrack.Api.Data;
+using FitTrack.Api.Dtos.Common;
 using FitTrack.Api.Dtos.Workouts;
 using FitTrack.Api.Entities;
 using FitTrack.Api.Entities.Enums;
@@ -68,6 +69,85 @@ public sealed class WorkoutService(
             .SingleOrDefaultAsync(cancellationToken);
 
         return id is null ? null : await ReadAsync(id.Value, cancellationToken);
+    }
+
+    public async Task<PagedResult<WorkoutHistoryItemResponse>> HistoryAsync(PagedRequest paging, WorkoutHistoryFilter filter, CancellationToken cancellationToken)
+    {
+        var from = filter.From is { } start ? AsUtc(start) : (DateTime?)null;
+        var to = filter.To is { } end ? AsUtc(end) : (DateTime?)null;
+        if (from is not null && to is not null && to <= from)
+        {
+            throw new BusinessException(
+                WorkoutMessages.HistoryRange,
+                new Dictionary<string, string[]> { [WorkoutMessages.HistoryToField] = [WorkoutMessages.HistoryRange] });
+        }
+
+        var userId = currentUser.UserId;
+        var query = context.WorkoutLogs
+            .AsNoTracking()
+            .Where(log => log.UserId == userId && log.Status == WorkoutLogStatus.Completed);
+        if (from is { } lower)
+        {
+            query = query.Where(log => log.StartedAt >= lower);
+        }
+
+        if (to is { } upper)
+        {
+            query = query.Where(log => log.StartedAt < upper);
+        }
+
+        var totalCount = await query.CountAsync(cancellationToken);
+        var page = await query
+            .OrderByDescending(log => log.StartedAt)
+            .ThenByDescending(log => log.Id)
+            .Skip(paging.Skip)
+            .Take(paging.PageSize)
+            .Select(log => new { log.Id, log.Name, log.StartedAt, log.EndedAt })
+            .ToListAsync(cancellationToken);
+
+        var ids = page.Select(log => log.Id).ToList();
+        var exerciseCounts = await context.WorkoutLogExercises
+            .AsNoTracking()
+            .Where(exercise => ids.Contains(exercise.WorkoutLogId))
+            .GroupBy(exercise => exercise.WorkoutLogId)
+            .Select(group => new { LogId = group.Key, Count = group.Count() })
+            .ToDictionaryAsync(row => row.LogId, row => row.Count, cancellationToken);
+        var setTotals = await context.WorkoutSets
+            .AsNoTracking()
+            .Where(set => ids.Contains(set.WorkoutLogExercise.WorkoutLogId))
+            .GroupBy(set => set.WorkoutLogExercise.WorkoutLogId)
+            .Select(group => new
+            {
+                LogId = group.Key,
+                Completed = group.Count(set => set.CompletedAt != null),
+                Volume = group.AsQueryable().Sum(WorkoutVolume.SetVolume),
+            })
+            .ToDictionaryAsync(row => row.LogId, cancellationToken);
+
+        var items = page
+            .Select(log => new WorkoutHistoryItemResponse(
+                log.Id,
+                log.Name,
+                log.StartedAt,
+                log.EndedAt ?? log.StartedAt,
+                exerciseCounts.GetValueOrDefault(log.Id),
+                setTotals.TryGetValue(log.Id, out var totals) ? totals.Completed : 0,
+                totals?.Volume ?? 0m))
+            .ToList();
+
+        return new PagedResult<WorkoutHistoryItemResponse>
+        {
+            Items = items,
+            Page = paging.Page,
+            PageSize = paging.PageSize,
+            TotalCount = totalCount,
+        };
+    }
+
+    public async Task<WorkoutResponse> GetAsync(int workoutId, CancellationToken cancellationToken)
+    {
+        var response = await ReadAsync(workoutId, cancellationToken);
+        return response.Status == WorkoutLogStatus.Completed ? response : throw new NotFoundException(WorkoutMessages.NotFound);
     }
 
     public async Task<WorkoutResponse> AddExerciseAsync(int workoutId, AddWorkoutExerciseRequest request, CancellationToken cancellationToken)
@@ -162,7 +242,8 @@ public sealed class WorkoutService(
 
     public async Task<WorkoutResponse> UpdateSetAsync(int workoutId, int exerciseId, int setId, WorkoutSetRequest request, CancellationToken cancellationToken)
     {
-        var log = await LoadForEditAsync(workoutId, cancellationToken);
+        // Also allowed on a finished workout: a mistake in a past set can be corrected. CompletedAt never changes.
+        var log = await LoadForEditAsync(workoutId, cancellationToken, allowCompleted: true);
         var set = FindSet(FindExercise(log, exerciseId), setId);
 
         set.SetType = request.SetType;
@@ -175,9 +256,17 @@ public sealed class WorkoutService(
 
     public async Task<WorkoutResponse> RemoveSetAsync(int workoutId, int exerciseId, int setId, CancellationToken cancellationToken)
     {
-        var log = await LoadForEditAsync(workoutId, cancellationToken);
+        var log = await LoadForEditAsync(workoutId, cancellationToken, allowCompleted: true);
         var item = FindExercise(log, exerciseId);
         var set = FindSet(item, setId);
+
+        // A finished workout keeps at least one completed set, the same rule that lets it be finished.
+        if (log.Status == WorkoutLogStatus.Completed
+            && set.CompletedAt is not null
+            && log.Exercises.SelectMany(exercise => exercise.Sets).Count(other => other.CompletedAt != null) == 1)
+        {
+            throw new BusinessException(WorkoutMessages.LastCompletedSet);
+        }
 
         context.WorkoutSets.Remove(set);
         item.Sets.Remove(set);
@@ -230,8 +319,9 @@ public sealed class WorkoutService(
     private IQueryable<WorkoutLog> ActiveWorkouts(int userId) =>
         context.WorkoutLogs.Where(log => log.UserId == userId && log.Status == WorkoutLogStatus.InProgress);
 
-    // The workout with its exercises and sets, tracked, only when it is the caller's and still in progress.
-    private async Task<WorkoutLog> LoadForEditAsync(int workoutId, CancellationToken cancellationToken)
+    // The workout with its exercises and sets, tracked, only when it is the caller's and still in progress
+    // (or Completed, when the edit is one that a finished workout allows). A Discarded one never changes.
+    private async Task<WorkoutLog> LoadForEditAsync(int workoutId, CancellationToken cancellationToken, bool allowCompleted = false)
     {
         var userId = currentUser.UserId;
         var log = await context.WorkoutLogs
@@ -240,7 +330,9 @@ public sealed class WorkoutService(
             .SingleOrDefaultAsync(item => item.Id == workoutId && item.UserId == userId, cancellationToken)
             ?? throw new NotFoundException(WorkoutMessages.NotFound);
 
-        if (log.Status != WorkoutLogStatus.InProgress)
+        var editable = log.Status == WorkoutLogStatus.InProgress
+            || (allowCompleted && log.Status == WorkoutLogStatus.Completed);
+        if (!editable)
         {
             throw new ConflictException(WorkoutMessages.NotInProgress);
         }

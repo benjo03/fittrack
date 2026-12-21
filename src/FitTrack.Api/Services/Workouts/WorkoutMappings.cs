@@ -15,6 +15,7 @@ public static class WorkoutMappings
         log.EndedAt,
         log.ClientPlanId,
         log.PlanWorkoutId,
+        WorkoutVolume.Of(log.Exercises.SelectMany(exercise => exercise.Sets)),
         log.Exercises
             .OrderBy(exercise => exercise.Order)
             .Select(exercise => new WorkoutExerciseResponse(

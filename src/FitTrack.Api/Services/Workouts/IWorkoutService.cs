@@ -1,3 +1,4 @@
+using FitTrack.Api.Dtos.Common;
 using FitTrack.Api.Dtos.Workouts;
 
 namespace FitTrack.Api.Services.Workouts;
@@ -9,6 +10,12 @@ public interface IWorkoutService
     Task<WorkoutResponse> StartAsync(StartWorkoutRequest request, CancellationToken cancellationToken);
 
     Task<WorkoutResponse?> GetActiveAsync(CancellationToken cancellationToken);
+
+    // Completed workouts only, newest first.
+    Task<PagedResult<WorkoutHistoryItemResponse>> HistoryAsync(PagedRequest paging, WorkoutHistoryFilter filter, CancellationToken cancellationToken);
+
+    // A Completed workout of the caller; a workout in any other status does not exist here.
+    Task<WorkoutResponse> GetAsync(int workoutId, CancellationToken cancellationToken);
 
     Task<WorkoutResponse> AddExerciseAsync(int workoutId, AddWorkoutExerciseRequest request, CancellationToken cancellationToken);
 

@@ -55,6 +55,7 @@ Workout makeWorkout({
   status: WorkoutStatuses.inProgress,
   startedAt: startedAt ?? DateTime.now().toUtc(),
   endedAt: null,
+  volumeKg: 0,
   exercises: exercises ?? [workoutExercise(1, 'Čučanj')],
 );
 
@@ -85,6 +86,11 @@ class FakeWorkoutService extends WorkoutService {
       status: old.status,
       startedAt: old.startedAt,
       endedAt: old.endedAt,
+      volumeKg: [
+        for (final e in exercises)
+          for (final s in e.sets)
+            if (s.isCompleted && !s.isWarmUp) s.weightKg * (s.reps ?? 0),
+      ].fold(0, (sum, value) => sum + value),
       exercises: exercises,
     );
   }
@@ -108,6 +114,34 @@ class FakeWorkoutService extends WorkoutService {
     for (final e in current!.exercises)
       e.id == exerciseId ? _copy(e, change(e.sets)) : e,
   ]);
+
+  /// The history items the fake returns, and the ranges asked for.
+  List<WorkoutHistoryItem> historyItems = const [];
+  final historyRanges = <WorkoutHistoryRange?>[];
+
+  @override
+  Future<PagedResult<WorkoutHistoryItem>> history({
+    required int page,
+    required int pageSize,
+    WorkoutHistoryRange? range,
+  }) async {
+    _record('history $page');
+    historyRanges.add(range);
+    final start = (page - 1) * pageSize;
+    return PagedResult(
+      items: historyItems.skip(start).take(pageSize).toList(),
+      page: page,
+      pageSize: pageSize,
+      totalCount: historyItems.length,
+      totalPages: (historyItems.length / pageSize).ceil(),
+    );
+  }
+
+  @override
+  Future<Workout> get(int id) async {
+    _record('get $id');
+    return current!;
+  }
 
   @override
   Future<Workout?> active() async {

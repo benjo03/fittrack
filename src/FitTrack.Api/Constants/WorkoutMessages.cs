@@ -11,6 +11,8 @@ public static class WorkoutMessages
     public const string AlreadyActive = "Već imate aktivan trening. Završite ga ili ga odbacite prije početka novog.";
     public const string NotInProgress = "Trening je već završen ili odbačen i ne može se mijenjati.";
     public const string NoCompletedSet = "Trening bez završene serije ne možete završiti, odbacite ga.";
+    public const string LastCompletedSet = "Trening mora imati bar jednu završenu seriju.";
+    public const string HistoryRange = "Datum \"Do\" ne može biti prije datuma \"Od\".";
     public const string ExerciseAlreadyAdded = "Vježba je već u treningu.";
     public const string ExerciseUnavailable = "Odabrana vježba ne postoji.";
     public const string ConcurrentChange = "Trening je u međuvremenu promijenjen. Osvježite ga i pokušajte ponovo.";
@@ -31,6 +33,7 @@ public static class WorkoutMessages
     public const string SetsLimitFormat = "Vježba može imati najviše {0} serija.";
 
     public const string EndedAtField = "endedAt";
+    public const string HistoryToField = "to";
     public const string ExerciseIdField = "exerciseId";
     public const string ExerciseIdsField = "exerciseIds";
 }

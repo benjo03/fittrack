@@ -10,6 +10,7 @@ public sealed record WorkoutResponse(
     DateTime? EndedAt,
     int? ClientPlanId,
     int? PlanWorkoutId,
+    decimal VolumeKg,
     IReadOnlyList<WorkoutExerciseResponse> Exercises);
 
 // Targets are the plan's set targets for this exercise (empty for an exercise that is not in the plan workout).

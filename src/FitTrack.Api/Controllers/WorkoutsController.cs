@@ -1,4 +1,5 @@
 using FitTrack.Api.Constants;
+using FitTrack.Api.Dtos.Common;
 using FitTrack.Api.Dtos.Workouts;
 using FitTrack.Api.Services.Workouts;
 using Microsoft.AspNetCore.Authorization;
@@ -22,6 +23,17 @@ public sealed class WorkoutsController(IWorkoutService service) : ControllerBase
         var active = await service.GetActiveAsync(cancellationToken);
         return active is null ? NoContent() : active;
     }
+
+    [HttpGet("history")]
+    public async Task<ActionResult<PagedResult<WorkoutHistoryItemResponse>>> History(
+        [FromQuery] PagedRequest paging,
+        [FromQuery] WorkoutHistoryFilter filter,
+        CancellationToken cancellationToken) =>
+        await service.HistoryAsync(paging, filter, cancellationToken);
+
+    [HttpGet("{id:int}")]
+    public async Task<ActionResult<WorkoutResponse>> Get(int id, CancellationToken cancellationToken) =>
+        await service.GetAsync(id, cancellationToken);
 
     [HttpPost("{id:int}/exercises")]
     public async Task<ActionResult<WorkoutResponse>> AddExercise(int id, AddWorkoutExerciseRequest request, CancellationToken cancellationToken) =>

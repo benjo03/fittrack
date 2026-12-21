@@ -4,6 +4,7 @@ import 'package:fittrack_shared/fittrack_shared.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../screens/active_workout_page.dart';
+import '../screens/workout_history_page.dart';
 import '../screens/workout_start_page.dart';
 import 'load_error_view.dart';
 
@@ -80,6 +81,15 @@ class _WorkoutCardState extends State<WorkoutCard> {
     }
   }
 
+  Future<void> _openHistory() => Navigator.of(context).push<void>(
+    MaterialPageRoute(
+      builder: (_) => WorkoutHistoryPage(
+        service: widget.service,
+        exercises: widget.exercises,
+      ),
+    ),
+  );
+
   /// Shows the workout page; what it answers with (finished or discarded) is
   /// shown here, and the card reads the server again.
   Future<void> _open(Workout workout) async {
@@ -118,6 +128,12 @@ class _WorkoutCardState extends State<WorkoutCard> {
             Text('Trening', style: theme.textTheme.titleMedium),
             const SizedBox(height: 8),
             ..._content(theme),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: _openHistory,
+              icon: const Icon(Icons.history),
+              label: const Text('Historija treninga'),
+            ),
           ],
         ),
       ),

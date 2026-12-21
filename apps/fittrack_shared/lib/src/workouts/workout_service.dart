@@ -1,5 +1,7 @@
 import '../api/api_client.dart';
+import '../api/paged_result.dart';
 import 'workout.dart';
+import 'workout_history.dart';
 
 /// The calls of a logged workout. Every change answers with the whole workout.
 class WorkoutService {
@@ -17,6 +19,28 @@ class WorkoutService {
           'name': ?name,
         }),
       );
+
+  /// Finished workouts, newest first. [range] limits them by start time.
+  Future<PagedResult<WorkoutHistoryItem>> history({
+    required int page,
+    required int pageSize,
+    WorkoutHistoryRange? range,
+  }) async {
+    final query = Uri(
+      queryParameters: {
+        'page': '$page',
+        'pageSize': '$pageSize',
+        if (range?.from != null) 'from': range!.from!.toIso8601String(),
+        if (range?.to != null) 'to': range!.to!.toIso8601String(),
+      },
+    ).query;
+    final json = await _client.getObject('$path/history?$query');
+    return PagedResult.fromJson(json, WorkoutHistoryItem.fromJson);
+  }
+
+  /// A finished workout with all its sets.
+  Future<Workout> get(int id) async =>
+      Workout.fromJson(await _client.getObject('$path/$id'));
 
   /// The workout in progress, or null when there is none.
   Future<Workout?> active() async {

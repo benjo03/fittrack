@@ -157,6 +157,7 @@ class Workout {
     required this.status,
     required this.startedAt,
     required this.endedAt,
+    required this.volumeKg,
     required this.exercises,
   });
 
@@ -176,6 +177,7 @@ class Workout {
         endedAt: json['endedAt'] is String
             ? parseServerTime(json['endedAt'] as String)
             : null,
+        volumeKg: (json['volumeKg'] as num?)?.toDouble() ?? 0,
         exercises: exercises
             .cast<Map<String, dynamic>>()
             .map(WorkoutExercise.fromJson)
@@ -190,6 +192,9 @@ class Workout {
   final String status;
   final DateTime startedAt;
   final DateTime? endedAt;
+
+  /// Completed sets without warm-ups, weight times reps, as the server counts it.
+  final double volumeKg;
   final List<WorkoutExercise> exercises;
 
   int get completedSetCount => exercises.fold(
