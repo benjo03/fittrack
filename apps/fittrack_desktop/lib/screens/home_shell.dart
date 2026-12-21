@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'client_plans_screen.dart';
 import 'exercises_screen.dart';
 import 'home_screen.dart';
+import 'news_screen.dart';
 import 'reference_data_labels.dart';
 import 'reference_data_screen.dart';
 import 'trainer_verifications_screen.dart';
@@ -45,6 +46,7 @@ class _HomeShellState extends State<HomeShell> {
   // One service for all exercise screens, so loaded images are cached once.
   late final _exercises = ExerciseService(widget.client);
 
+  late final _news = NewsService(widget.client);
   late final _verifications = TrainerVerificationService(widget.client);
   late final _users = AdminUserService(widget.client);
   late final _clientPlans = ClientPlanService(widget.client);
@@ -82,6 +84,11 @@ class _HomeShellState extends State<HomeShell> {
       title: 'Planovi klijenata',
       icon: Icons.assignment_outlined,
       build: () => ClientPlansScreen(service: _clientPlans),
+    ),
+    _Destination(
+      title: 'Vijesti',
+      icon: Icons.newspaper_outlined,
+      build: () => NewsScreen(service: _news),
     ),
     _Destination(
       title: 'Korisnici',

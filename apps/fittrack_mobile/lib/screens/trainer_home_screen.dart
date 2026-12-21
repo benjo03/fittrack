@@ -1,13 +1,20 @@
 import 'package:fittrack_shared/fittrack_shared.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../widgets/latest_news_section.dart';
+
 /// Greets a trainer and tells whether the account is verified yet.
 class TrainerHomeScreen extends StatefulWidget {
-  const TrainerHomeScreen({super.key, required this.session});
+  const TrainerHomeScreen({
+    super.key,
+    required this.session,
+    required this.news,
+  });
 
   static const unchangedMessage = 'Status verifikacije nije promijenjen.';
 
   final SessionController session;
+  final NewsService news;
 
   @override
   State<TrainerHomeScreen> createState() => _TrainerHomeScreenState();
@@ -79,6 +86,8 @@ class _TrainerHomeScreenState extends State<TrainerHomeScreen> {
             child: const Text('Provjeri status'),
           ),
         ],
+        const SizedBox(height: 24),
+        LatestNewsSection(service: widget.news),
       ],
     );
   }

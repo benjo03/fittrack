@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import '../api/api_client.dart';
 import '../api/api_exception.dart';
+import '../api/image_bytes_cache.dart';
 import '../api/paged_result.dart';
 import 'exercise.dart';
 import 'image_formats.dart';
@@ -21,7 +22,8 @@ class ExerciseFilter {
 
 /// The calls for exercises and their images.
 class ExerciseService {
-  ExerciseService(this._client);
+  ExerciseService(this._client)
+    : _imageCache = ImageBytesCache(_client, maxEntries: maxCachedImages);
 
   static const path = '/exercises';
   static const imageField = 'file';
@@ -30,8 +32,7 @@ class ExerciseService {
   static const maxCachedImages = 100;
 
   final ApiClient _client;
-  // A map literal keeps insertion order, which makes the oldest key the first.
-  final _images = <String, Future<Uint8List>>{};
+  final ImageBytesCache _imageCache;
 
   Future<PagedResult<Exercise>> list({
     required int page,
@@ -103,25 +104,7 @@ class ExerciseService {
 
   /// The image bytes for an [Exercise.imageUrl]. The same address is loaded
   /// once; a replaced image has a new address, so it is never stale.
-  Future<Uint8List> imageBytes(String imageUrl) {
-    final cached = _images.remove(imageUrl);
-    if (cached != null) {
-      _images[imageUrl] = cached;
-      return cached;
-    }
-
-    final loading = _client.getBytes(imageUrl);
-    _images[imageUrl] = loading;
-    // A failed load is not kept, so the next try asks the server again.
-    loading.catchError((Object _) {
-      _images.remove(imageUrl);
-      return Uint8List(0);
-    });
-    while (_images.length > maxCachedImages) {
-      _images.remove(_images.keys.first);
-    }
-    return loading;
-  }
+  Future<Uint8List> imageBytes(String imageUrl) => _imageCache.bytes(imageUrl);
 
   static Map<String, dynamic> _body(
     String name,

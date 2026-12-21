@@ -54,6 +54,7 @@ class _HomeShellState extends State<HomeShell> {
   late final _clientPlans = ClientPlanService(widget.client);
   late final _personalPlans = PersonalPlanService(widget.client);
   late final _exercises = ExerciseService(widget.client);
+  late final _news = NewsService(widget.client);
   late final _notifications = NotificationCenter(
     service: NotificationService(widget.client),
     link: SignalRNotificationLink(
@@ -264,8 +265,9 @@ class _HomeShellState extends State<HomeShell> {
       body: switch ((tab, user.role)) {
         (_Tab.home, AppRoles.trainer) => TrainerHomeScreen(
           session: widget.session,
+          news: _news,
         ),
-        (_Tab.home, _) => ClientHomeScreen(user: user),
+        (_Tab.home, _) => ClientHomeScreen(user: user, news: _news),
         (_Tab.plans, _) => TrainerPlansScreen(
           session: widget.session,
           plans: _plans,

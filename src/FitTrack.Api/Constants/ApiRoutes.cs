@@ -18,4 +18,5 @@ public static class ApiRoutes
     public const string Payments = "/payments";
     public const string Notifications = "/notifications";
     public const string Chat = "/chat";
+    public const string News = "/news";
 }

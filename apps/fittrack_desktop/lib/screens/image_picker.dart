@@ -20,9 +20,14 @@ const _readLimitBytes = 25 * 1024 * 1024;
 
 const imageTooBigToReadMessage = 'Slika je prevelika za učitavanje.';
 
-Future<PickedImage?> pickImageFile() async {
+Future<PickedImage?> pickImageFile() => _pickImage('Odaberite sliku vježbe');
+
+Future<PickedImage?> pickNewsImageFile() =>
+    _pickImage('Odaberite sliku vijesti');
+
+Future<PickedImage?> _pickImage(String dialogTitle) async {
   final file = await FilePicker.pickFile(
-    dialogTitle: 'Odaberite sliku vježbe',
+    dialogTitle: dialogTitle,
     type: FileType.custom,
     allowedExtensions: ImageFormats.extensions,
   );
