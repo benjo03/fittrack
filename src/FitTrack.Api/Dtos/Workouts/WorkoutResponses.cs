@@ -11,7 +11,11 @@ public sealed record WorkoutResponse(
     int? ClientPlanId,
     int? PlanWorkoutId,
     decimal VolumeKg,
-    IReadOnlyList<WorkoutExerciseResponse> Exercises);
+    IReadOnlyList<WorkoutExerciseResponse> Exercises,
+    IReadOnlyList<RoutineUpdateOptionResponse> RoutineUpdateOptions);
+
+// One net swap that the routine of an own plan can take over: the exercise the plan has now and the one in the workout.
+public sealed record RoutineUpdateOptionResponse(string PlanExerciseName, string WorkoutExerciseName);
 
 // Targets are the plan's set targets for this exercise (empty for an exercise that is not in the plan workout).
 public sealed record WorkoutExerciseResponse(

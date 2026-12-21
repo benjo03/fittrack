@@ -103,9 +103,25 @@ class WorkoutService {
         ),
       );
 
-  /// The server uses its own current time as the end.
-  Future<Workout> finish(int id) async =>
-      Workout.fromJson(await _client.postObject('$path/$id/finish', const {}));
+  /// Replaces the exercise in place; its logged sets are discarded.
+  Future<Workout> swapExercise(
+    int id,
+    int workoutExerciseId,
+    int exerciseId,
+  ) async => Workout.fromJson(
+    await _client.putObject('$path/$id/exercises/$workoutExerciseId/swap', {
+      'exerciseId': exerciseId,
+    }),
+  );
+
+  /// The server uses its own current time as the end. With [updateRoutine] the
+  /// swapped exercises are also written into the client's own plan.
+  Future<Workout> finish(int id, {bool updateRoutine = false}) async =>
+      Workout.fromJson(
+        await _client.postObject('$path/$id/finish', {
+          'updateRoutine': updateRoutine,
+        }),
+      );
 
   Future<Workout> discard(int id) async =>
       Workout.fromJson(await _client.postObject('$path/$id/discard', const {}));

@@ -39,6 +39,10 @@ public sealed class WorkoutsController(IWorkoutService service) : ControllerBase
     public async Task<ActionResult<WorkoutResponse>> AddExercise(int id, AddWorkoutExerciseRequest request, CancellationToken cancellationToken) =>
         await service.AddExerciseAsync(id, request, cancellationToken);
 
+    [HttpPut("{id:int}/exercises/{exerciseId:int}/swap")]
+    public async Task<ActionResult<WorkoutResponse>> SwapExercise(int id, int exerciseId, SwapWorkoutExerciseRequest request, CancellationToken cancellationToken) =>
+        await service.SwapExerciseAsync(id, exerciseId, request, cancellationToken);
+
     [HttpDelete("{id:int}/exercises/{exerciseId:int}")]
     public async Task<ActionResult<WorkoutResponse>> RemoveExercise(int id, int exerciseId, CancellationToken cancellationToken) =>
         await service.RemoveExerciseAsync(id, exerciseId, cancellationToken);

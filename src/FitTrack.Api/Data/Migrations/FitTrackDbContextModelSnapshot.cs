@@ -953,12 +953,17 @@ namespace FitTrack.Api.Data.Migrations
                     b.Property<int>("Order")
                         .HasColumnType("int");
 
+                    b.Property<int?>("PlanExerciseId")
+                        .HasColumnType("int");
+
                     b.Property<int>("WorkoutLogId")
                         .HasColumnType("int");
 
                     b.HasKey("Id");
 
                     b.HasIndex("ExerciseId");
+
+                    b.HasIndex("PlanExerciseId");
 
                     b.HasIndex("WorkoutLogId");
 
@@ -1376,6 +1381,11 @@ namespace FitTrack.Api.Data.Migrations
                         .HasForeignKey("ExerciseId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("FitTrack.Api.Entities.PlanExercise", null)
+                        .WithMany()
+                        .HasForeignKey("PlanExerciseId")
+                        .OnDelete(DeleteBehavior.SetNull);
 
                     b.HasOne("FitTrack.Api.Entities.WorkoutLog", "WorkoutLog")
                         .WithMany("Exercises")

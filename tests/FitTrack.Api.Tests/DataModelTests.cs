@@ -68,7 +68,7 @@ public class DataModelTests
     }
 
     [Fact]
-    public void Every_foreign_key_is_either_restrict_or_one_of_the_cascades()
+    public void Every_foreign_key_is_restrict_or_a_cascade_except_the_one_set_null_of_the_workout_log()
     {
         using var context = CreateContext();
         var model = DesignTimeModel(context);
@@ -76,9 +76,10 @@ public class DataModelTests
         var other = model.GetEntityTypes()
             .SelectMany(entityType => entityType.GetForeignKeys())
             .Where(foreignKey => foreignKey.DeleteBehavior is not (DeleteBehavior.Restrict or DeleteBehavior.Cascade))
+            .Select(foreignKey => $"{foreignKey.DeclaringEntityType.ClrType.Name}->{foreignKey.PrincipalEntityType.ClrType.Name} {foreignKey.DeleteBehavior}")
             .ToList();
 
-        Assert.Empty(other);
+        Assert.Equal(new[] { "WorkoutLogExercise->PlanExercise SetNull" }, other);
     }
 
     [Fact]
@@ -207,5 +208,19 @@ public class DataModelTests
         using var context = CreateContext();
 
         Assert.False(context.Database.HasPendingModelChanges());
+    }
+
+    [Fact]
+    public void A_workout_exercise_keeps_its_row_when_the_plan_exercise_it_came_from_is_deleted()
+    {
+        using var context = CreateContext();
+        var model = DesignTimeModel(context);
+
+        var foreignKey = Entity<WorkoutLogExercise>(model).GetForeignKeys()
+            .Single(key => key.PrincipalEntityType.ClrType == typeof(PlanExercise));
+
+        Assert.Equal(DeleteBehavior.SetNull, foreignKey.DeleteBehavior);
+        Assert.Equal(nameof(WorkoutLogExercise.PlanExerciseId), foreignKey.Properties.Single().Name);
+        Assert.True(foreignKey.Properties.Single().IsNullable);
     }
 }

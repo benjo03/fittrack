@@ -41,9 +41,14 @@ public sealed class WorkoutService(
             log.PlanWorkoutId = planWorkoutId;
             log.ClientPlanId = source.ClientPlanId;
             log.Name = request.Name ?? source.Name;
-            for (var index = 0; index < source.ExerciseIds.Count; index++)
+            for (var index = 0; index < source.Exercises.Count; index++)
             {
-                log.Exercises.Add(new WorkoutLogExercise { ExerciseId = source.ExerciseIds[index], Order = index });
+                log.Exercises.Add(new WorkoutLogExercise
+                {
+                    ExerciseId = source.Exercises[index].ExerciseId,
+                    PlanExerciseId = source.Exercises[index].PlanExerciseId,
+                    Order = index,
+                });
             }
         }
 
@@ -153,20 +158,8 @@ public sealed class WorkoutService(
     public async Task<WorkoutResponse> AddExerciseAsync(int workoutId, AddWorkoutExerciseRequest request, CancellationToken cancellationToken)
     {
         var log = await LoadForEditAsync(workoutId, cancellationToken);
-        var userId = currentUser.UserId;
 
-        // A catalog exercise or the caller's own custom one; deleted exercises and other users' custom ones do not exist.
-        var available = await context.Exercises.AnyAsync(
-            exercise => exercise.Id == request.ExerciseId
-                && !exercise.IsDeleted
-                && (!exercise.IsCustom || exercise.CreatedById == userId),
-            cancellationToken);
-        if (!available)
-        {
-            throw new BusinessException(
-                WorkoutMessages.ExerciseUnavailable,
-                new Dictionary<string, string[]> { [WorkoutMessages.ExerciseIdField] = [WorkoutMessages.ExerciseUnavailable] });
-        }
+        await EnsureExerciseAvailableAsync(request.ExerciseId, cancellationToken);
 
         if (log.Exercises.Any(item => item.ExerciseId == request.ExerciseId))
         {
@@ -180,6 +173,27 @@ public sealed class WorkoutService(
 
         log.Exercises.Add(new WorkoutLogExercise { ExerciseId = request.ExerciseId, Order = log.Exercises.Count });
         await context.SaveChangesAsync(cancellationToken);
+        return await ReadAsync(workoutId, cancellationToken);
+    }
+
+    public async Task<WorkoutResponse> SwapExerciseAsync(int workoutId, int exerciseId, SwapWorkoutExerciseRequest request, CancellationToken cancellationToken)
+    {
+        var log = await LoadForEditAsync(workoutId, cancellationToken);
+        var item = FindExercise(log, exerciseId);
+
+        await EnsureExerciseAvailableAsync(request.ExerciseId, cancellationToken);
+        if (log.Exercises.Any(other => other.ExerciseId == request.ExerciseId))
+        {
+            throw new ConflictException(WorkoutMessages.ExerciseAlreadyAdded);
+        }
+
+        // The position and the link to the plan exercise stay. The sets of the replaced exercise go with it.
+        context.WorkoutSets.RemoveRange(item.Sets);
+        item.Sets.Clear();
+        item.ExerciseId = request.ExerciseId;
+        await context.SaveChangesAsync(cancellationToken);
+
+        logger.LogInformation("User {UserId} swapped an exercise in workout {WorkoutId}", currentUser.UserId, workoutId);
         return await ReadAsync(workoutId, cancellationToken);
     }
 
@@ -296,11 +310,23 @@ public sealed class WorkoutService(
             throw new BusinessException(WorkoutMessages.NoCompletedSet);
         }
 
+        var routineUpdates = request.UpdateRoutine ? await LoadRoutineUpdatesAsync(log, cancellationToken) : [];
+
         var endedAt = request.EndedAt is { } value ? AsUtc(value) : (DateTime?)null;
         stateMachine.Apply(log, WorkoutLogStatus.Completed, currentUser.UserId, DateTime.UtcNow, endedAt, completedTimes.Max());
+        foreach (var update in routineUpdates)
+        {
+            update.PlanExercise.ExerciseId = update.ExerciseId;
+        }
+
+        // The status change and the plan edit are one SaveChanges, so they succeed or fail together.
         await SaveStatusChangeAsync(cancellationToken);
 
-        logger.LogInformation("User {UserId} finished workout {WorkoutId}", currentUser.UserId, workoutId);
+        logger.LogInformation(
+            "User {UserId} finished workout {WorkoutId}, routine exercises updated: {RoutineUpdates}",
+            currentUser.UserId,
+            workoutId,
+            routineUpdates.Count);
         return await ReadAsync(workoutId, cancellationToken);
     }
 
@@ -314,6 +340,50 @@ public sealed class WorkoutService(
 
         logger.LogInformation("User {UserId} discarded workout {WorkoutId}", currentUser.UserId, workoutId);
         return await ReadAsync(workoutId, cancellationToken);
+    }
+
+    private sealed record RoutineUpdate(PlanExercise PlanExercise, int ExerciseId);
+
+    // The net swaps of an own-plan workout: plan exercises whose CURRENT exercise differs from the one in the workout.
+    // A swap that was undone and a plan exercise that was deleted (its reference is cleared) are not listed.
+    private async Task<List<RoutineUpdate>> LoadRoutineUpdatesAsync(WorkoutLog log, CancellationToken cancellationToken)
+    {
+        if (log.ClientPlanId is not null || log.PlanWorkoutId is null)
+        {
+            throw new BusinessException(WorkoutMessages.RoutineUpdateNotAllowed);
+        }
+
+        var userId = currentUser.UserId;
+        var byPlanExercise = log.Exercises
+            .Where(item => item.PlanExerciseId != null)
+            .ToDictionary(item => item.PlanExerciseId!.Value, item => item.ExerciseId);
+        var ids = byPlanExercise.Keys.ToList();
+        var planExercises = await context.PlanExercises
+            .Where(item => ids.Contains(item.Id) && !item.PlanWorkout.Plan.IsDeleted && item.PlanWorkout.Plan.OwnerClientId == userId)
+            .ToListAsync(cancellationToken);
+
+        var updates = planExercises
+            .Where(item => item.ExerciseId != byPlanExercise[item.Id])
+            .Select(item => new RoutineUpdate(item, byPlanExercise[item.Id]))
+            .ToList();
+        return updates.Count > 0 ? updates : throw new BusinessException(WorkoutMessages.RoutineUpdateNothing);
+    }
+
+    // A catalog exercise or the caller's own custom one; deleted exercises and other users' custom ones do not exist.
+    private async Task EnsureExerciseAvailableAsync(int exerciseId, CancellationToken cancellationToken)
+    {
+        var userId = currentUser.UserId;
+        var available = await context.Exercises.AnyAsync(
+            exercise => exercise.Id == exerciseId
+                && !exercise.IsDeleted
+                && (!exercise.IsCustom || exercise.CreatedById == userId),
+            cancellationToken);
+        if (!available)
+        {
+            throw new BusinessException(
+                WorkoutMessages.ExerciseUnavailable,
+                new Dictionary<string, string[]> { [WorkoutMessages.ExerciseIdField] = [WorkoutMessages.ExerciseUnavailable] });
+        }
     }
 
     private IQueryable<WorkoutLog> ActiveWorkouts(int userId) =>
@@ -374,10 +444,28 @@ public sealed class WorkoutService(
             }
         }
 
-        return WorkoutMappings.ToResponse(log, targets);
+        var options = new List<RoutineUpdateOptionResponse>();
+        if (log.Status == WorkoutLogStatus.InProgress && log.ClientPlanId is null && log.PlanWorkoutId is not null)
+        {
+            // One query: the plan exercise as it is now against the exercise in the workout.
+            options = await context.WorkoutLogExercises
+                .AsNoTracking()
+                .Where(item => item.WorkoutLogId == workoutId && item.PlanExerciseId != null)
+                .Join(context.PlanExercises, item => item.PlanExerciseId, plan => plan.Id, (item, plan) => new { item, plan })
+                .Where(row => row.plan.ExerciseId != row.item.ExerciseId
+                    && !row.plan.PlanWorkout.Plan.IsDeleted
+                    && row.plan.PlanWorkout.Plan.OwnerClientId == userId)
+                .OrderBy(row => row.item.Order)
+                .Select(row => new RoutineUpdateOptionResponse(row.plan.Exercise.Name, row.item.Exercise.Name))
+                .ToListAsync(cancellationToken);
+        }
+
+        return WorkoutMappings.ToResponse(log, targets, options);
     }
 
-    private sealed record PlanSource(string Name, int? ClientPlanId, List<int> ExerciseIds);
+    private sealed record PlanSourceExercise(int ExerciseId, int PlanExerciseId);
+
+    private sealed record PlanSource(string Name, int? ClientPlanId, List<PlanSourceExercise> Exercises);
 
     // A plan workout of the caller's own plan, or of the personal copy of a Confirmed ClientPlan of the caller.
     // Anyone else's plan workout, a trainer's catalog plan and a deleted plan do not exist for the caller.
@@ -391,14 +479,17 @@ public sealed class WorkoutService(
                 workout.Name,
                 workout.PlanId,
                 workout.Plan.OwnerClientId,
-                ExerciseIds = workout.Exercises.OrderBy(exercise => exercise.Order).Select(exercise => exercise.ExerciseId).ToList(),
+                Exercises = workout.Exercises
+                    .OrderBy(exercise => exercise.Order)
+                    .Select(exercise => new PlanSourceExercise(exercise.ExerciseId, exercise.Id))
+                    .ToList(),
             })
             .SingleOrDefaultAsync(cancellationToken)
             ?? throw new NotFoundException(WorkoutMessages.PlanWorkoutNotFound);
 
         if (row.OwnerClientId == userId)
         {
-            return new PlanSource(row.Name, null, row.ExerciseIds);
+            return new PlanSource(row.Name, null, row.Exercises);
         }
 
         var clientPlan = await context.ClientPlans
@@ -413,7 +504,7 @@ public sealed class WorkoutService(
             throw new ConflictException(WorkoutMessages.PlanNotActive);
         }
 
-        return new PlanSource(row.Name, clientPlan.Id, row.ExerciseIds);
+        return new PlanSource(row.Name, clientPlan.Id, row.Exercises);
     }
 
     private async Task SaveStatusChangeAsync(CancellationToken cancellationToken)

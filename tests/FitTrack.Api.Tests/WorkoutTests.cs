@@ -11,7 +11,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace FitTrack.Api.Tests;
 
-public sealed class WorkoutTests
+public sealed partial class WorkoutTests
 {
     private sealed record Session(
         TestApp App,

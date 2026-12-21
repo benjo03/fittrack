@@ -49,6 +49,7 @@ Workout makeWorkout({
   List<WorkoutExercise>? exercises,
   DateTime? startedAt,
   String name = 'Noge',
+  List<RoutineUpdateOption> routineUpdateOptions = const [],
 }) => Workout(
   id: 5,
   name: name,
@@ -57,6 +58,7 @@ Workout makeWorkout({
   endedAt: null,
   volumeKg: 0,
   exercises: exercises ?? [workoutExercise(1, 'Čučanj')],
+  routineUpdateOptions: routineUpdateOptions,
 );
 
 /// Keeps the workout in memory, like the API does, and records the calls.
@@ -92,6 +94,7 @@ class FakeWorkoutService extends WorkoutService {
             if (s.isCompleted && !s.isWarmUp) s.weightKg * (s.reps ?? 0),
       ].fold(0, (sum, value) => sum + value),
       exercises: exercises,
+      routineUpdateOptions: old.routineUpdateOptions,
     );
   }
 
@@ -274,8 +277,32 @@ class FakeWorkoutService extends WorkoutService {
   }
 
   @override
-  Future<Workout> finish(int id) async {
-    _record('finish');
+  Future<Workout> swapExercise(
+    int id,
+    int workoutExerciseId,
+    int exerciseId,
+  ) async {
+    _record('swapExercise $workoutExerciseId $exerciseId');
+    return _replaceExercises([
+      for (final e in current!.exercises)
+        e.id == workoutExerciseId
+            ? WorkoutExercise(
+                id: e.id,
+                exerciseId: exerciseId,
+                exerciseName: 'Zamjena $exerciseId',
+                muscleGroupName: e.muscleGroupName,
+                imageUrl: null,
+                order: e.order,
+                sets: const [],
+                targets: const [],
+              )
+            : e,
+    ]);
+  }
+
+  @override
+  Future<Workout> finish(int id, {bool updateRoutine = false}) async {
+    _record(updateRoutine ? 'finish routine' : 'finish');
     final done = current!;
     current = null;
     return done;

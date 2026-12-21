@@ -327,6 +327,178 @@ void main() {
     expect(find.text('Vježba je već u treningu.'), findsOneWidget);
   });
 
+  group('swap exercise', () {
+    Future<void> openSwap(WidgetTester tester) async {
+      await tester.tap(find.byTooltip('Radnje nad vježbom'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Zamijeni vježbu'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Zgibovi'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('logged sets are counted in the confirmation and discarded', (
+      tester,
+    ) async {
+      final host = await pumpActive(
+        tester,
+        workout: makeWorkout(
+          exercises: [
+            workoutExercise(1, 'Čučanj', sets: [doneSet(10), doneSet(11)]),
+          ],
+        ),
+      );
+
+      await openSwap(tester);
+      expect(find.text('Zamijeniti vježbu?'), findsOneWidget);
+      expect(
+        find.textContaining('Upisane serije ove vježbe (2) bit će odbačene.'),
+        findsOneWidget,
+      );
+      await tester.tap(find.widgetWithText(FilledButton, 'Zamijeni'));
+      await tester.pumpAndSettle();
+
+      expect(host.service.calls, contains('swapExercise 1 5'));
+      expect(find.text('Čučanj'), findsNothing);
+      expect(find.text('Zamjena 5'), findsOneWidget);
+      expect(find.text('Vježba je zamijenjena: Zgibovi.'), findsOneWidget);
+    });
+
+    testWidgets('without logged sets the text is shorter and Cancel keeps '
+        'the exercise', (tester) async {
+      final host = await pumpActive(tester);
+
+      await openSwap(tester);
+      expect(find.textContaining('Upisane serije'), findsNothing);
+      expect(
+        find.text('Čučanj bit će zamijenjena vježbom Zgibovi.'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Otkaži'));
+      await tester.pumpAndSettle();
+
+      expect(host.service.calls, isNot(contains('swapExercise 1 5')));
+      expect(find.text('Čučanj'), findsOneWidget);
+    });
+
+    testWidgets('an exercise already in the workout is refused before the '
+        'confirmation', (tester) async {
+      final host = await pumpActive(
+        tester,
+        workout: makeWorkout(
+          exercises: [
+            workoutExercise(1, 'Čučanj'),
+            WorkoutExercise(
+              id: 2,
+              exerciseId: 5,
+              exerciseName: 'Zgibovi',
+              muscleGroupName: 'Leđa',
+              imageUrl: null,
+              order: 2,
+              sets: const [],
+              targets: const [],
+            ),
+          ],
+        ),
+      );
+
+      await tester.tap(find.byTooltip('Radnje nad vježbom').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Zamijeni vježbu'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Zgibovi').last);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Vježba je već u treningu.'), findsOneWidget);
+      expect(find.text('Zamijeniti vježbu?'), findsNothing);
+      expect(host.service.calls.where((c) => c.startsWith('swap')), isEmpty);
+    });
+
+    testWidgets('a server message on a swap is shown', (tester) async {
+      final host = await pumpActive(tester);
+      host.service.failure = const ApiException('Trening je već završen.');
+
+      await openSwap(tester);
+      await tester.tap(find.widgetWithText(FilledButton, 'Zamijeni'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Trening je već završen.'), findsOneWidget);
+      expect(find.text('Čučanj'), findsOneWidget);
+    });
+  });
+
+  group('routine update at the finish', () {
+    final withOptions = makeWorkout(
+      exercises: [
+        workoutExercise(1, 'Zgibovi', sets: [doneSet(10)]),
+      ],
+      routineUpdateOptions: const [
+        RoutineUpdateOption(
+          planExerciseName: 'Čučanj',
+          workoutExerciseName: 'Zgibovi',
+        ),
+      ],
+    );
+
+    Future<void> confirmFinish(WidgetTester tester) async {
+      await tester.tap(find.widgetWithText(FilledButton, 'Završi'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Završi').last);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('lists the swaps and updates the plan on the first button', (
+      tester,
+    ) async {
+      final host = await pumpActive(tester, workout: withOptions);
+
+      await confirmFinish(tester);
+      expect(find.text('Ažurirati rutinu?'), findsOneWidget);
+      expect(find.text('Čučanj → Zgibovi'), findsOneWidget);
+      await tester.tap(find.text('Ažuriraj rutinu'));
+      await tester.pumpAndSettle();
+
+      expect(host.service.calls, contains('finish routine'));
+      expect(
+        host.closedWith,
+        'Trening je završen. Završenih serija: 1. Rutina je ažurirana.',
+      );
+    });
+
+    testWidgets('leaves the plan as it is on the second button', (
+      tester,
+    ) async {
+      final host = await pumpActive(tester, workout: withOptions);
+
+      await confirmFinish(tester);
+      await tester.tap(find.text('Ostavi plan kako jeste'));
+      await tester.pumpAndSettle();
+
+      expect(host.service.calls, contains('finish'));
+      expect(host.service.calls, isNot(contains('finish routine')));
+      expect(host.closedWith, 'Trening je završen. Završenih serija: 1.');
+    });
+
+    testWidgets('dismissing the dialog sends nothing and keeps the workout '
+        'open', (tester) async {
+      final host = await pumpActive(tester, workout: withOptions);
+
+      await confirmFinish(tester);
+      await tester.tapAt(const Offset(5, 5));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Ažurirati rutinu?'), findsNothing);
+      expect(host.service.calls.where((c) => c.startsWith('finish')), isEmpty);
+      expect(host.closed, isFalse);
+
+      await confirmFinish(tester);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(host.service.calls.where((c) => c.startsWith('finish')), isEmpty);
+      expect(host.closed, isFalse);
+    });
+  });
+
   testWidgets('the rest timer length can be chosen', (tester) async {
     await pumpActive(tester);
 

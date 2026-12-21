@@ -26,6 +26,13 @@ public sealed class AddWorkoutExerciseRequest
     public int ExerciseId { get; init; }
 }
 
+// The exercise that takes the place of the exercise in the route.
+public sealed class SwapWorkoutExerciseRequest
+{
+    [Range(1, int.MaxValue, ErrorMessage = WorkoutMessages.ExerciseRequired)]
+    public int ExerciseId { get; init; }
+}
+
 // The ids of the exercises of the workout (as returned by the API) in the new order.
 public sealed class ReorderExercisesRequest
 {
@@ -48,8 +55,11 @@ public sealed class WorkoutSetRequest
     public int? Rir { get; init; }
 }
 
-// EndedAt is optional: without it the server uses its own current time.
+// EndedAt is optional: without it the server uses its own current time. UpdateRoutine asks to copy the swapped
+// exercises into the client's own plan; it is refused for any other workout.
 public sealed class FinishWorkoutRequest
 {
     public DateTime? EndedAt { get; init; }
+
+    public bool UpdateRoutine { get; init; }
 }

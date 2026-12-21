@@ -16,6 +16,8 @@ public static class WorkoutMessages
     public const string ExerciseAlreadyAdded = "Vježba je već u treningu.";
     public const string ExerciseUnavailable = "Odabrana vježba ne postoji.";
     public const string ConcurrentChange = "Trening je u međuvremenu promijenjen. Osvježite ga i pokušajte ponovo.";
+    public const string RoutineUpdateNotAllowed = "Rutinu možete ažurirati samo za trening iz vlastitog plana.";
+    public const string RoutineUpdateNothing = "Nema zamijenjenih vježbi za ažuriranje rutine.";
     public const string OrderMismatch = "Redoslijed mora sadržavati sve vježbe treninga tačno jednom.";
 
     public const string NameLength = "Naziv treninga mora imati 2 do 100 znakova.";

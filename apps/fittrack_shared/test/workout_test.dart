@@ -168,6 +168,8 @@ void main() {
     await service.removeExercise(5, 11);
     await service.reorder(5, [12, 11]);
     await service.finish(5);
+    await service.finish(5, updateRoutine: true);
+    await service.swapExercise(5, 11, 8);
     await service.discard(5);
 
     expect(requests.map((r) => '${r.method} ${r.url.path}'), [
@@ -175,10 +177,18 @@ void main() {
       'DELETE /workouts/5/exercises/11',
       'PUT /workouts/5/exercises/order',
       'POST /workouts/5/finish',
+      'POST /workouts/5/finish',
+      'PUT /workouts/5/exercises/11/swap',
       'POST /workouts/5/discard',
     ]);
     expect(jsonDecode(bodies['PUT /workouts/5/exercises/order']!), {
       'exerciseIds': [12, 11],
+    });
+    expect(jsonDecode(bodies['PUT /workouts/5/exercises/11/swap']!), {
+      'exerciseId': 8,
+    });
+    expect(jsonDecode(bodies['POST /workouts/5/finish']!), {
+      'updateRoutine': true,
     });
   });
 

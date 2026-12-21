@@ -19,6 +19,9 @@ public interface IWorkoutService
 
     Task<WorkoutResponse> AddExerciseAsync(int workoutId, AddWorkoutExerciseRequest request, CancellationToken cancellationToken);
 
+    // Replaces the exercise in place: same position, its logged sets are discarded, the new exercise starts empty.
+    Task<WorkoutResponse> SwapExerciseAsync(int workoutId, int exerciseId, SwapWorkoutExerciseRequest request, CancellationToken cancellationToken);
+
     Task<WorkoutResponse> RemoveExerciseAsync(int workoutId, int exerciseId, CancellationToken cancellationToken);
 
     Task<WorkoutResponse> ReorderExercisesAsync(int workoutId, ReorderExercisesRequest request, CancellationToken cancellationToken);

@@ -56,7 +56,7 @@ class WorkoutSetActions {
   final VoidCallback onCompleted;
 }
 
-enum _CardAction { moveUp, moveDown, remove }
+enum _CardAction { moveUp, moveDown, swap, remove }
 
 /// An exercise of the active workout with its set rows. A set is created on
 /// the server when it is completed (it needs its reps then), so a row that is
@@ -70,6 +70,8 @@ class WorkoutExerciseCard extends StatefulWidget {
     required this.canMoveUp,
     required this.canMoveDown,
     required this.onMove,
+    required this.canSwap,
+    required this.onSwap,
     required this.onRemove,
     required this.dragHandle,
   });
@@ -80,6 +82,10 @@ class WorkoutExerciseCard extends StatefulWidget {
   final bool canMoveUp;
   final bool canMoveDown;
   final void Function(int direction) onMove;
+
+  /// False while another change of the workout is running.
+  final bool canSwap;
+  final VoidCallback onSwap;
   final VoidCallback onRemove;
 
   /// Wraps the card header so a long press starts the drag.
@@ -398,6 +404,7 @@ class _WorkoutExerciseCardState extends State<WorkoutExerciseCard> {
           onSelected: (action) => switch (action) {
             _CardAction.moveUp => widget.onMove(-1),
             _CardAction.moveDown => widget.onMove(1),
+            _CardAction.swap => widget.onSwap(),
             _CardAction.remove => widget.onRemove(),
           },
           itemBuilder: (_) => [
@@ -417,6 +424,15 @@ class _WorkoutExerciseCardState extends State<WorkoutExerciseCard> {
                 widget.canMoveDown
                     ? 'Pomjeri dolje'
                     : 'Pomjeri dolje (već je zadnja u treningu)',
+              ),
+            ),
+            PopupMenuItem(
+              value: _CardAction.swap,
+              enabled: widget.canSwap,
+              child: Text(
+                widget.canSwap
+                    ? 'Zamijeni vježbu'
+                    : 'Zamijeni vježbu (promjena je u toku)',
               ),
             ),
             const PopupMenuItem(

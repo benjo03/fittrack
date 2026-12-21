@@ -5,6 +5,7 @@ import 'package:flutter/semantics.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../widgets/rest_timer_bar.dart';
+import '../widgets/routine_update_dialog.dart';
 import '../widgets/workout_exercise_card.dart';
 import 'exercise_picker_page.dart';
 
@@ -141,7 +142,9 @@ class _ActiveWorkoutPageState extends State<ActiveWorkoutPage> {
     onCompleted: _restTimer.start,
   );
 
-  Future<void> _addExercise() async {
+  /// Opens the exercise picker and answers with the chosen exercise, or null on
+  /// Back or when the reference data could not be loaded (the message is shown).
+  Future<Exercise?> _pickExercise() async {
     setState(() => _isBusy = true);
     final List<ReferenceOption> muscleGroups;
     final List<ReferenceOption> equipmentTypes;
@@ -157,14 +160,14 @@ class _ActiveWorkoutPageState extends State<ActiveWorkoutPage> {
       if (mounted) {
         setState(() => _isBusy = false);
       }
-      return;
+      return null;
     }
     if (!mounted) {
-      return;
+      return null;
     }
     setState(() => _isBusy = false);
 
-    final exercise = await Navigator.of(context).push<Exercise>(
+    return Navigator.of(context).push<Exercise>(
       MaterialPageRoute(
         builder: (_) => ExercisePickerPage(
           service: widget.exercises,
@@ -173,10 +176,49 @@ class _ActiveWorkoutPageState extends State<ActiveWorkoutPage> {
         ),
       ),
     );
+  }
+
+  Future<void> _addExercise() async {
+    final exercise = await _pickExercise();
     if (exercise == null || !mounted) {
       return;
     }
     await _run(() => widget.service.addExercise(_workout.id, exercise.id));
+  }
+
+  Future<void> _swapExercise(WorkoutExercise current) async {
+    final replacement = await _pickExercise();
+    if (replacement == null || !mounted) {
+      return;
+    }
+    if (_exercises.any((item) => item.exerciseId == replacement.id)) {
+      _showMessage('Vježba je već u treningu.');
+      return;
+    }
+    final logged = current.sets.length;
+    final confirmed = await showConfirmDialog(
+      context,
+      title: 'Zamijeniti vježbu?',
+      message: logged > 0
+          ? '${current.exerciseName} bit će zamijenjena vježbom '
+                '${replacement.name}. Upisane serije ove vježbe ($logged) '
+                'bit će odbačene.'
+          : '${current.exerciseName} bit će zamijenjena vježbom '
+                '${replacement.name}.',
+      confirmLabel: 'Zamijeni',
+    );
+    if (!confirmed || !mounted) {
+      return;
+    }
+    if (await _run(
+      () => widget.service.swapExercise(
+        _workout.id,
+        current.id,
+        replacement.id,
+      ),
+    )) {
+      _showMessage('Vježba je zamijenjena: ${replacement.name}.');
+    }
   }
 
   Future<void> _removeExercise(WorkoutExercise exercise) async {
@@ -239,9 +281,26 @@ class _ActiveWorkoutPageState extends State<ActiveWorkoutPage> {
     if (!confirmed || !mounted) {
       return;
     }
+    var updateRoutine = false;
+    if (_workout.routineUpdateOptions.isNotEmpty) {
+      // Dismissing the dialog (outside tap or Back) leaves the workout open.
+      final choice = await showRoutineUpdateDialog(
+        context,
+        _workout.routineUpdateOptions,
+      );
+      if (choice == null || !mounted) {
+        return;
+      }
+      updateRoutine = choice;
+    }
     final navigator = Navigator.of(context);
-    if (await _run(() => widget.service.finish(_workout.id))) {
-      navigator.pop('Trening je završen. Završenih serija: $sets.');
+    if (await _run(
+      () => widget.service.finish(_workout.id, updateRoutine: updateRoutine),
+    )) {
+      navigator.pop(
+        'Trening je završen. Završenih serija: $sets.'
+        '${updateRoutine ? ' Rutina je ažurirana.' : ''}',
+      );
     }
   }
 
@@ -332,7 +391,7 @@ class _ActiveWorkoutPageState extends State<ActiveWorkoutPage> {
       children: [
         for (var i = 0; i < _exercises.length; i++)
           Semantics(
-            key: ValueKey(_exercises[i].id),
+            key: ValueKey('${_exercises[i].id}-${_exercises[i].exerciseId}'),
             customSemanticsActions: {
               if (i > 0)
                 const CustomSemanticsAction(label: 'Pomjeri vježbu gore'): () =>
@@ -350,6 +409,8 @@ class _ActiveWorkoutPageState extends State<ActiveWorkoutPage> {
               canMoveUp: i > 0 && !_isBusy,
               canMoveDown: i < _exercises.length - 1 && !_isBusy,
               onMove: (direction) => _reorder(i, i + direction),
+              canSwap: !_isBusy,
+              onSwap: () => _swapExercise(_exercises[i]),
               onRemove: () => _removeExercise(_exercises[i]),
               dragHandle: (child) => ReorderableDelayedDragStartListener(
                 index: i,

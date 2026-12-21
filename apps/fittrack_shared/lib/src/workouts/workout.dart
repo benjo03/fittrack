@@ -149,6 +149,31 @@ class WorkoutExercise {
       index < targets.length ? targets[index] : null;
 }
 
+/// A swap the routine of an own plan can take over at the finish: the exercise
+/// the plan has now and the one the workout used instead.
+class RoutineUpdateOption {
+  const RoutineUpdateOption({
+    required this.planExerciseName,
+    required this.workoutExerciseName,
+  });
+
+  factory RoutineUpdateOption.fromJson(Map<String, dynamic> json) =>
+      switch (json) {
+        {
+          'planExerciseName': final String planExerciseName,
+          'workoutExerciseName': final String workoutExerciseName,
+        } =>
+          RoutineUpdateOption(
+            planExerciseName: planExerciseName,
+            workoutExerciseName: workoutExerciseName,
+          ),
+        _ => throw const ApiException(ApiException.genericMessage),
+      };
+
+  final String planExerciseName;
+  final String workoutExerciseName;
+}
+
 /// A logged workout as the API returns it.
 class Workout {
   const Workout({
@@ -159,6 +184,7 @@ class Workout {
     required this.endedAt,
     required this.volumeKg,
     required this.exercises,
+    this.routineUpdateOptions = const [],
   });
 
   factory Workout.fromJson(Map<String, dynamic> json) => switch (json) {
@@ -182,6 +208,11 @@ class Workout {
             .cast<Map<String, dynamic>>()
             .map(WorkoutExercise.fromJson)
             .toList(),
+        routineUpdateOptions:
+            (json['routineUpdateOptions'] as List<dynamic>? ?? const [])
+                .cast<Map<String, dynamic>>()
+                .map(RoutineUpdateOption.fromJson)
+                .toList(),
       ),
     _ => throw const ApiException(ApiException.genericMessage),
   };
@@ -196,6 +227,9 @@ class Workout {
   /// Completed sets without warm-ups, weight times reps, as the server counts it.
   final double volumeKg;
   final List<WorkoutExercise> exercises;
+
+  /// The net swaps of a workout from an own plan; empty for any other workout.
+  final List<RoutineUpdateOption> routineUpdateOptions;
 
   int get completedSetCount => exercises.fold(
     0,
