@@ -1,0 +1,39 @@
+using FitTrack.Api.Dtos.Workouts;
+using FitTrack.Api.Entities;
+using FitTrack.Api.Services.Exercises;
+
+namespace FitTrack.Api.Services.Workouts;
+
+// Mapping only: it never queries. Exercise and MuscleGroup of every exercise and the sets must be loaded.
+public static class WorkoutMappings
+{
+    public static WorkoutResponse ToResponse(WorkoutLog log, IReadOnlyDictionary<int, IReadOnlyList<PlanTargetResponse>> targets) => new(
+        log.Id,
+        log.Name,
+        log.Status,
+        log.StartedAt,
+        log.EndedAt,
+        log.ClientPlanId,
+        log.PlanWorkoutId,
+        log.Exercises
+            .OrderBy(exercise => exercise.Order)
+            .Select(exercise => new WorkoutExerciseResponse(
+                exercise.Id,
+                exercise.ExerciseId,
+                exercise.Exercise.Name,
+                exercise.Exercise.MuscleGroup.Name,
+                ExerciseMappings.ImageUrl(exercise.ExerciseId, exercise.Exercise.ImagePath),
+                exercise.Order,
+                exercise.Sets.OrderBy(set => set.Order).Select(ToResponse).ToList(),
+                targets.GetValueOrDefault(exercise.ExerciseId) ?? []))
+            .ToList());
+
+    private static WorkoutSetResponse ToResponse(WorkoutSet set) => new(
+        set.Id,
+        set.Order,
+        set.SetType,
+        set.WeightKg,
+        set.Reps,
+        set.Rir,
+        set.CompletedAt);
+}

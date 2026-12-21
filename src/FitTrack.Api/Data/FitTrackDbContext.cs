@@ -21,6 +21,7 @@ public class FitTrackDbContext(DbContextOptions<FitTrackDbContext> options) : Db
     public DbSet<ClientPlanStatusChange> ClientPlanStatusChanges => Set<ClientPlanStatusChange>();
     public DbSet<Payment> Payments => Set<Payment>();
     public DbSet<WorkoutLog> WorkoutLogs => Set<WorkoutLog>();
+    public DbSet<WorkoutLogStatusChange> WorkoutLogStatusChanges => Set<WorkoutLogStatusChange>();
     public DbSet<WorkoutLogExercise> WorkoutLogExercises => Set<WorkoutLogExercise>();
     public DbSet<WorkoutSet> WorkoutSets => Set<WorkoutSet>();
     public DbSet<HealthLog> HealthLogs => Set<HealthLog>();

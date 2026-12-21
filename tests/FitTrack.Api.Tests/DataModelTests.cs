@@ -28,14 +28,15 @@ public class DataModelTests
         model.FindEntityType(typeof(T)) ?? throw new InvalidOperationException($"{typeof(T).Name} is not mapped.");
 
     [Fact]
-    public void Model_maps_25_tables_and_none_is_named_Set()
+    public void Model_maps_26_tables_and_none_is_named_Set()
     {
         using var context = CreateContext();
         var model = DesignTimeModel(context);
 
         var tables = model.GetEntityTypes().Select(entityType => entityType.GetTableName()).ToList();
 
-        Assert.Equal(25, tables.Count);
+        Assert.Equal(26, tables.Count);
+        Assert.Contains("WorkoutLogStatusChanges", tables);
         Assert.DoesNotContain("Set", tables);
         Assert.Contains("WorkoutSets", tables);
         Assert.Contains("Notifications", tables);

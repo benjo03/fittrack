@@ -33,6 +33,14 @@ public sealed class ExercisesController(IExerciseService service) : ControllerBa
         return CreatedAtAction(nameof(Get), new { id = created.Id }, created);
     }
 
+    [HttpPost("custom")]
+    [Authorize(Roles = AppRoles.Client)]
+    public async Task<ActionResult<ExerciseResponse>> CreateCustom(ExerciseRequest request, CancellationToken cancellationToken)
+    {
+        var created = await service.CreateCustomAsync(request, cancellationToken);
+        return CreatedAtAction(nameof(Get), new { id = created.Id }, created);
+    }
+
     [HttpPut("{id:int}")]
     public async Task<ActionResult<ExerciseResponse>> Update(int id, ExerciseRequest request, CancellationToken cancellationToken) =>
         await service.UpdateAsync(id, request, cancellationToken);

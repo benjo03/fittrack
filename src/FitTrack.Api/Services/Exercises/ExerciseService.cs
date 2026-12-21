@@ -4,6 +4,7 @@ using FitTrack.Api.Data;
 using FitTrack.Api.Dtos.Common;
 using FitTrack.Api.Dtos.Exercises;
 using FitTrack.Api.Entities;
+using FitTrack.Api.Entities.Enums;
 using FitTrack.Api.Exceptions;
 using FitTrack.Api.Services.CurrentUser;
 using FitTrack.Api.Services.Files;
@@ -87,6 +88,27 @@ public sealed class ExerciseService(
         return await ReadResponseAsync(exercise.Id, cancellationToken);
     }
 
+    public async Task<ExerciseResponse> CreateCustomAsync(ExerciseRequest request, CancellationToken cancellationToken)
+    {
+        var userId = currentUser.UserId;
+        await EnsureReferencesExistAsync(request, cancellationToken);
+        await EnsureCustomNameFreeAsync(request.Name, userId, null, cancellationToken);
+
+        var exercise = new Exercise
+        {
+            Name = request.Name,
+            MuscleGroupId = request.MuscleGroupId,
+            EquipmentTypeId = request.EquipmentTypeId,
+            Description = request.Description,
+            IsCustom = true,
+            CreatedById = userId,
+        };
+        context.Exercises.Add(exercise);
+        await SaveAsync(exercise, cancellationToken);
+
+        return await ReadResponseAsync(exercise.Id, cancellationToken);
+    }
+
     public async Task<ExerciseResponse> UpdateAsync(int id, ExerciseRequest request, CancellationToken cancellationToken)
     {
         var exercise = await FindEditableAsync(id, cancellationToken);
@@ -97,10 +119,7 @@ public sealed class ExerciseService(
         exercise.EquipmentTypeId = request.EquipmentTypeId;
         exercise.Description = request.Description;
 
-        if (!exercise.IsCustom)
-        {
-            await EnsureCatalogNameFreeAsync(request.Name, exercise.Id, cancellationToken);
-        }
+        await EnsureNameFreeAsync(exercise, cancellationToken);
 
         await SaveAsync(exercise, cancellationToken);
         return await ReadResponseAsync(id, cancellationToken);
@@ -114,6 +133,12 @@ public sealed class ExerciseService(
         if (usage > 0)
         {
             throw new ConflictException(string.Format(CultureInfo.InvariantCulture, ExerciseMessages.InUseFormat, usage));
+        }
+
+        var workouts = await CountWorkoutUsagesAsync(id, cancellationToken);
+        if (workouts > 0)
+        {
+            throw new ConflictException(string.Format(CultureInfo.InvariantCulture, ExerciseMessages.InWorkoutsFormat, workouts));
         }
 
         // Soft delete: finished workouts and plans keep pointing at the exercise.
@@ -196,6 +221,14 @@ public sealed class ExerciseService(
             .Select(group => new { group.Key, Count = group.Select(item => item.PlanWorkout.PlanId).Distinct().Count() })
             .ToDictionaryAsync(group => group.Key, group => group.Count, cancellationToken);
 
+    // Number of workouts (not discarded) that contain the exercise.
+    private async Task<int> CountWorkoutUsagesAsync(int id, CancellationToken cancellationToken) =>
+        await context.WorkoutLogExercises
+            .Where(item => item.ExerciseId == id && item.WorkoutLog.Status != WorkoutLogStatus.Discarded)
+            .Select(item => item.WorkoutLogId)
+            .Distinct()
+            .CountAsync(cancellationToken);
+
     private async Task EnsureReferencesExistAsync(ExerciseRequest request, CancellationToken cancellationToken)
     {
         var muscleGroupExists = await context.MuscleGroups.AnyAsync(item => item.Id == request.MuscleGroupId, cancellationToken);
@@ -236,17 +269,46 @@ public sealed class ExerciseService(
         }
     }
 
+    // A custom name is unique per creator, ignoring letter case. The check only looks at the caller's own exercises,
+    // so it never reveals whether another user has an exercise with that name.
+    private async Task EnsureCustomNameFreeAsync(string name, int creatorId, int? ownId, CancellationToken cancellationToken)
+    {
+        var lowered = name.ToLowerInvariant();
+        var taken = await context.Exercises.AnyAsync(
+            exercise => exercise.IsCustom
+                && !exercise.IsDeleted
+                && exercise.CreatedById == creatorId
+                && (ownId == null || exercise.Id != ownId)
+                && exercise.Name.ToLower() == lowered,
+            cancellationToken);
+
+        if (taken)
+        {
+            throw new ConflictException(
+                ExerciseMessages.DuplicateCustomName,
+                new Dictionary<string, string[]> { [ExerciseMessages.NameField] = [ExerciseMessages.DuplicateCustomName] });
+        }
+    }
+
+    private Task EnsureNameFreeAsync(Exercise exercise, CancellationToken cancellationToken)
+    {
+        var ownId = exercise.Id == 0 ? (int?)null : exercise.Id;
+        return exercise.IsCustom
+            ? EnsureCustomNameFreeAsync(exercise.Name, exercise.CreatedById!.Value, ownId, cancellationToken)
+            : EnsureCatalogNameFreeAsync(exercise.Name, ownId, cancellationToken);
+    }
+
     private async Task SaveAsync(Exercise exercise, CancellationToken cancellationToken)
     {
         try
         {
             await context.SaveChangesAsync(cancellationToken);
         }
-        catch (DbUpdateException) when (!exercise.IsCustom)
+        catch (DbUpdateException)
         {
             // Two requests with the same new name can pass the check together. The unique index stops the second one.
             context.ChangeTracker.Clear();
-            await EnsureCatalogNameFreeAsync(exercise.Name, exercise.Id == 0 ? null : exercise.Id, cancellationToken);
+            await EnsureNameFreeAsync(exercise, cancellationToken);
             throw;
         }
     }

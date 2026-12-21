@@ -1,0 +1,30 @@
+using FitTrack.Api.Dtos.Workouts;
+
+namespace FitTrack.Api.Services.Workouts;
+
+// Every method works on the workouts of the user of the token. A workout, exercise or set of another user does not
+// exist for the caller (404).
+public interface IWorkoutService
+{
+    Task<WorkoutResponse> StartAsync(StartWorkoutRequest request, CancellationToken cancellationToken);
+
+    Task<WorkoutResponse?> GetActiveAsync(CancellationToken cancellationToken);
+
+    Task<WorkoutResponse> AddExerciseAsync(int workoutId, AddWorkoutExerciseRequest request, CancellationToken cancellationToken);
+
+    Task<WorkoutResponse> RemoveExerciseAsync(int workoutId, int exerciseId, CancellationToken cancellationToken);
+
+    Task<WorkoutResponse> ReorderExercisesAsync(int workoutId, ReorderExercisesRequest request, CancellationToken cancellationToken);
+
+    Task<WorkoutResponse> AddSetAsync(int workoutId, int exerciseId, WorkoutSetRequest request, CancellationToken cancellationToken);
+
+    Task<WorkoutResponse> UpdateSetAsync(int workoutId, int exerciseId, int setId, WorkoutSetRequest request, CancellationToken cancellationToken);
+
+    Task<WorkoutResponse> RemoveSetAsync(int workoutId, int exerciseId, int setId, CancellationToken cancellationToken);
+
+    Task<WorkoutResponse> CompleteSetAsync(int workoutId, int exerciseId, int setId, CancellationToken cancellationToken);
+
+    Task<WorkoutResponse> FinishAsync(int workoutId, FinishWorkoutRequest request, CancellationToken cancellationToken);
+
+    Task<WorkoutResponse> DiscardAsync(int workoutId, CancellationToken cancellationToken);
+}

@@ -224,8 +224,6 @@ namespace FitTrack.Api.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("CreatedById");
-
                     b.HasIndex("EquipmentTypeId");
 
                     b.HasIndex("MuscleGroupId");
@@ -233,6 +231,10 @@ namespace FitTrack.Api.Data.Migrations
                     b.HasIndex("Name")
                         .IsUnique()
                         .HasFilter("[IsCustom] = 0 AND [IsDeleted] = 0");
+
+                    b.HasIndex("CreatedById", "Name")
+                        .IsUnique()
+                        .HasFilter("[IsCustom] = 1 AND [IsDeleted] = 0");
 
                     b.ToTable("Exercises", (string)null);
                 });
@@ -918,6 +920,7 @@ namespace FitTrack.Api.Data.Migrations
                         .HasColumnType("datetime2");
 
                     b.Property<int>("Status")
+                        .IsConcurrencyToken()
                         .HasColumnType("int");
 
                     b.Property<int>("UserId")
@@ -960,6 +963,42 @@ namespace FitTrack.Api.Data.Migrations
                     b.HasIndex("WorkoutLogId");
 
                     b.ToTable("WorkoutLogExercises", (string)null);
+                });
+
+            modelBuilder.Entity("FitTrack.Api.Entities.WorkoutLogStatusChange", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("ChangedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("ChangedById")
+                        .HasColumnType("int");
+
+                    b.Property<int>("FromStatus")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<int>("ToStatus")
+                        .HasColumnType("int");
+
+                    b.Property<int>("WorkoutLogId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ChangedById");
+
+                    b.HasIndex("WorkoutLogId");
+
+                    b.ToTable("WorkoutLogStatusChanges", (string)null);
                 });
 
             modelBuilder.Entity("FitTrack.Api.Entities.WorkoutSet", b =>
@@ -1345,6 +1384,25 @@ namespace FitTrack.Api.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Exercise");
+
+                    b.Navigation("WorkoutLog");
+                });
+
+            modelBuilder.Entity("FitTrack.Api.Entities.WorkoutLogStatusChange", b =>
+                {
+                    b.HasOne("FitTrack.Api.Entities.User", "ChangedBy")
+                        .WithMany()
+                        .HasForeignKey("ChangedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("FitTrack.Api.Entities.WorkoutLog", "WorkoutLog")
+                        .WithMany()
+                        .HasForeignKey("WorkoutLogId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("ChangedBy");
 
                     b.Navigation("WorkoutLog");
                 });

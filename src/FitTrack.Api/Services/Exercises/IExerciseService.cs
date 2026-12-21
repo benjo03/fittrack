@@ -10,8 +10,11 @@ public interface IExerciseService
 
     Task<ExerciseResponse> GetAsync(int id, CancellationToken cancellationToken);
 
-    // Creates a catalog exercise. Custom exercises of trainers and clients are added in later steps.
+    // Creates a catalog exercise (Admin).
     Task<ExerciseResponse> CreateAsync(ExerciseRequest request, CancellationToken cancellationToken);
+
+    // Creates a custom exercise of the caller (Client). It is visible only to its creator.
+    Task<ExerciseResponse> CreateCustomAsync(ExerciseRequest request, CancellationToken cancellationToken);
 
     Task<ExerciseResponse> UpdateAsync(int id, ExerciseRequest request, CancellationToken cancellationToken);
 

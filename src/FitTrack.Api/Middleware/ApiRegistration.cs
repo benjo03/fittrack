@@ -13,6 +13,7 @@ using FitTrack.Api.Services.Plans;
 using FitTrack.Api.Services.Recommender;
 using FitTrack.Api.Services.ReferenceData;
 using FitTrack.Api.Services.Verification;
+using FitTrack.Api.Services.Workouts;
 using Microsoft.Extensions.Options;
 using Microsoft.OpenApi;
 using AspNetCorsOptions = Microsoft.AspNetCore.Cors.Infrastructure.CorsOptions;
@@ -49,6 +50,7 @@ public static class ApiRegistration
         services.AddFitTrackNotifications();
         services.AddFitTrackChat();
         services.AddFitTrackNews();
+        services.AddFitTrackWorkouts();
         services.AddSignalR()
             .AddJsonProtocol(options =>
                 options.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter(namingPolicy: null, allowIntegerValues: false)));

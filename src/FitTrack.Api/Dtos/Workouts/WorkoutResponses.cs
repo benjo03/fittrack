@@ -1,0 +1,41 @@
+using FitTrack.Api.Entities.Enums;
+
+namespace FitTrack.Api.Dtos.Workouts;
+
+public sealed record WorkoutResponse(
+    int Id,
+    string Name,
+    WorkoutLogStatus Status,
+    DateTime StartedAt,
+    DateTime? EndedAt,
+    int? ClientPlanId,
+    int? PlanWorkoutId,
+    IReadOnlyList<WorkoutExerciseResponse> Exercises);
+
+// Targets are the plan's set targets for this exercise (empty for an exercise that is not in the plan workout).
+public sealed record WorkoutExerciseResponse(
+    int Id,
+    int ExerciseId,
+    string ExerciseName,
+    string MuscleGroupName,
+    string? ImageUrl,
+    int Order,
+    IReadOnlyList<WorkoutSetResponse> Sets,
+    IReadOnlyList<PlanTargetResponse> Targets);
+
+public sealed record WorkoutSetResponse(
+    int Id,
+    int Order,
+    SetType SetType,
+    decimal WeightKg,
+    int? Reps,
+    int? Rir,
+    DateTime? CompletedAt);
+
+public sealed record PlanTargetResponse(
+    int Order,
+    SetType SetType,
+    int TargetReps,
+    int? TargetRepsMax,
+    int? TargetRir,
+    bool IsUnilateral);

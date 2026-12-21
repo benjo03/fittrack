@@ -1,0 +1,55 @@
+using System.ComponentModel.DataAnnotations;
+using FitTrack.Api.Constants;
+using FitTrack.Api.Entities.Enums;
+
+namespace FitTrack.Api.Dtos.Workouts;
+
+// Start empty (no PlanWorkoutId) or from a plan workout. The name is optional: a plan workout lends its own name.
+public sealed class StartWorkoutRequest
+{
+    private string? _name;
+
+    [Range(1, int.MaxValue, ErrorMessage = WorkoutMessages.PlanWorkoutNotFound)]
+    public int? PlanWorkoutId { get; init; }
+
+    [StringLength(WorkoutLimits.NameMaxLength, MinimumLength = WorkoutLimits.NameMinLength, ErrorMessage = WorkoutMessages.NameLength)]
+    public string? Name
+    {
+        get => _name;
+        init => _name = string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+    }
+}
+
+public sealed class AddWorkoutExerciseRequest
+{
+    [Range(1, int.MaxValue, ErrorMessage = WorkoutMessages.ExerciseRequired)]
+    public int ExerciseId { get; init; }
+}
+
+// The ids of the exercises of the workout (as returned by the API) in the new order.
+public sealed class ReorderExercisesRequest
+{
+    [Required(ErrorMessage = WorkoutMessages.OrderMismatch)]
+    public List<int> ExerciseIds { get; init; } = [];
+}
+
+public sealed class WorkoutSetRequest
+{
+    [EnumDataType(typeof(SetType), ErrorMessage = WorkoutMessages.SetTypeInvalid)]
+    public SetType SetType { get; init; }
+
+    [Range(typeof(decimal), WorkoutLimits.MinWeightText, WorkoutLimits.MaxWeightText, ErrorMessage = WorkoutMessages.Weight, ParseLimitsInInvariantCulture = true, ConvertValueInInvariantCulture = true)]
+    public decimal WeightKg { get; init; }
+
+    [Range(PlanLimits.MinReps, PlanLimits.MaxReps, ErrorMessage = WorkoutMessages.Reps)]
+    public int Reps { get; init; }
+
+    [Range(PlanLimits.MinRir, PlanLimits.MaxRir, ErrorMessage = WorkoutMessages.Rir)]
+    public int? Rir { get; init; }
+}
+
+// EndedAt is optional: without it the server uses its own current time.
+public sealed class FinishWorkoutRequest
+{
+    public DateTime? EndedAt { get; init; }
+}

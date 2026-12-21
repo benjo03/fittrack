@@ -4,6 +4,8 @@ public static class ExerciseMessages
 {
     public const string NotFound = "Vježba nije pronađena.";
     public const string DuplicateName = "Vježba s tim nazivom već postoji.";
+    public const string DuplicateCustomName = "Već imate vlastitu vježbu s tim nazivom.";
+    public const string InWorkoutsFormat = "Vježba se ne može obrisati jer se koristi u treningima (broj treninga: {0}).";
     public const string InUseFormat = "Vježba se ne može obrisati jer se koristi u planovima (broj planova: {0}).";
     public const string MuscleGroupMissing = "Odabrana mišićna grupa ne postoji.";
     public const string EquipmentTypeMissing = "Odabrana oprema ne postoji.";
