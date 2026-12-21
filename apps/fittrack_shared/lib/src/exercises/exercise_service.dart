@@ -66,6 +66,19 @@ class ExerciseService {
     ),
   );
 
+  /// A custom exercise, visible only to its creator.
+  Future<Exercise> createCustom({
+    required String name,
+    required int muscleGroupId,
+    required int equipmentTypeId,
+    String? description,
+  }) async => Exercise.fromJson(
+    await _client.postObject(
+      '$path/custom',
+      _body(name, muscleGroupId, equipmentTypeId, description),
+    ),
+  );
+
   Future<Exercise> update(
     int id, {
     required String name,

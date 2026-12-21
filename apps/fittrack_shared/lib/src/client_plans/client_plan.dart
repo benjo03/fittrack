@@ -145,9 +145,38 @@ class ClientPlanStatusChange {
   final String? reason;
 }
 
+/// A workout of the personal copy, to start a logged workout from. [id] is only
+/// for calls.
+class ClientPlanWorkout {
+  const ClientPlanWorkout({
+    required this.id,
+    required this.name,
+    required this.exerciseCount,
+  });
+
+  factory ClientPlanWorkout.fromJson(Map<String, dynamic> json) =>
+      switch (json) {
+        {
+          'id': final int id,
+          'name': final String name,
+          'exerciseCount': final int exerciseCount,
+        } =>
+          ClientPlanWorkout(id: id, name: name, exerciseCount: exerciseCount),
+        _ => throw const ApiException(ApiException.genericMessage),
+      };
+
+  final int id;
+  final String name;
+  final int exerciseCount;
+}
+
 /// A purchase with its history.
 class ClientPlanDetails {
-  const ClientPlanDetails({required this.item, required this.history});
+  const ClientPlanDetails({
+    required this.item,
+    required this.history,
+    this.workouts = const [],
+  });
 
   factory ClientPlanDetails.fromJson(Map<String, dynamic> json) {
     final history = json['history'];
@@ -160,9 +189,16 @@ class ClientPlanDetails {
           .cast<Map<String, dynamic>>()
           .map(ClientPlanStatusChange.fromJson)
           .toList(),
+      workouts: (json['workouts'] as List? ?? const [])
+          .cast<Map<String, dynamic>>()
+          .map(ClientPlanWorkout.fromJson)
+          .toList(),
     );
   }
 
   final ClientPlanListItem item;
   final List<ClientPlanStatusChange> history;
+
+  /// Filled only for the owning client while the plan is Confirmed.
+  final List<ClientPlanWorkout> workouts;
 }

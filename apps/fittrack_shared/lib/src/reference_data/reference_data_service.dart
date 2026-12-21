@@ -7,6 +7,7 @@ import 'reference_option.dart';
 class ReferenceDataService {
   static const splitTypesPath = '/split-types';
   static const muscleGroupsPath = '/muscle-groups';
+  static const equipmentTypesPath = '/equipment-types';
 
   const ReferenceDataService(this._client, this._path);
 

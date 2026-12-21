@@ -55,6 +55,7 @@ class _HomeShellState extends State<HomeShell> {
   late final _personalPlans = PersonalPlanService(widget.client);
   late final _exercises = ExerciseService(widget.client);
   late final _news = NewsService(widget.client);
+  late final _workouts = WorkoutService(widget.client);
   late final _notifications = NotificationCenter(
     service: NotificationService(widget.client),
     link: SignalRNotificationLink(
@@ -78,6 +79,10 @@ class _HomeShellState extends State<HomeShell> {
   late final _muscleGroups = ReferenceDataService(
     widget.client,
     ReferenceDataService.muscleGroupsPath,
+  );
+  late final _equipmentTypes = ReferenceDataService(
+    widget.client,
+    ReferenceDataService.equipmentTypesPath,
   );
 
   @override
@@ -267,7 +272,16 @@ class _HomeShellState extends State<HomeShell> {
           session: widget.session,
           news: _news,
         ),
-        (_Tab.home, _) => ClientHomeScreen(user: user, news: _news),
+        (_Tab.home, _) => ClientHomeScreen(
+          user: user,
+          news: _news,
+          workouts: _workouts,
+          clientPlans: _clientPlans,
+          personalPlans: _personalPlans,
+          exercises: _exercises,
+          muscleGroups: _muscleGroups,
+          equipmentTypes: _equipmentTypes,
+        ),
         (_Tab.plans, _) => TrainerPlansScreen(
           session: widget.session,
           plans: _plans,

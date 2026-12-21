@@ -1,0 +1,98 @@
+import '../api/api_client.dart';
+import 'workout.dart';
+
+/// The calls of a logged workout. Every change answers with the whole workout.
+class WorkoutService {
+  const WorkoutService(this._client);
+
+  static const path = '/workouts';
+
+  final ApiClient _client;
+
+  /// Starts an empty workout, or one from a plan workout.
+  Future<Workout> start({int? planWorkoutId, String? name}) async =>
+      Workout.fromJson(
+        await _client.postObject(path, {
+          'planWorkoutId': ?planWorkoutId,
+          'name': ?name,
+        }),
+      );
+
+  /// The workout in progress, or null when there is none.
+  Future<Workout?> active() async {
+    final json = await _client.getOptionalObject('$path/active');
+    return json == null ? null : Workout.fromJson(json);
+  }
+
+  Future<Workout> addExercise(int id, int exerciseId) async => Workout.fromJson(
+    await _client.postObject('$path/$id/exercises', {'exerciseId': exerciseId}),
+  );
+
+  Future<Workout> removeExercise(int id, int workoutExerciseId) =>
+      _delete('$path/$id/exercises/$workoutExerciseId');
+
+  /// [workoutExerciseIds] are all exercises of the workout in the new order.
+  Future<Workout> reorder(int id, List<int> workoutExerciseIds) async =>
+      Workout.fromJson(
+        await _client.putObject('$path/$id/exercises/order', {
+          'exerciseIds': workoutExerciseIds,
+        }),
+      );
+
+  Future<Workout> addSet(
+    int id,
+    int workoutExerciseId, {
+    required String setType,
+    required double weightKg,
+    required int? reps,
+    required int? rir,
+  }) async => Workout.fromJson(
+    await _client.postObject(
+      '$path/$id/exercises/$workoutExerciseId/sets',
+      _setBody(setType, weightKg, reps, rir),
+    ),
+  );
+
+  Future<Workout> updateSet(
+    int id,
+    int workoutExerciseId,
+    int setId, {
+    required String setType,
+    required double weightKg,
+    required int? reps,
+    required int? rir,
+  }) async => Workout.fromJson(
+    await _client.putObject(
+      '$path/$id/exercises/$workoutExerciseId/sets/$setId',
+      _setBody(setType, weightKg, reps, rir),
+    ),
+  );
+
+  Future<Workout> removeSet(int id, int workoutExerciseId, int setId) =>
+      _delete('$path/$id/exercises/$workoutExerciseId/sets/$setId');
+
+  Future<Workout> completeSet(int id, int workoutExerciseId, int setId) async =>
+      Workout.fromJson(
+        await _client.postObject(
+          '$path/$id/exercises/$workoutExerciseId/sets/$setId/complete',
+          const {},
+        ),
+      );
+
+  /// The server uses its own current time as the end.
+  Future<Workout> finish(int id) async =>
+      Workout.fromJson(await _client.postObject('$path/$id/finish', const {}));
+
+  Future<Workout> discard(int id) async =>
+      Workout.fromJson(await _client.postObject('$path/$id/discard', const {}));
+
+  Future<Workout> _delete(String url) async =>
+      Workout.fromJson(await _client.deleteObject(url));
+
+  static Map<String, dynamic> _setBody(
+    String setType,
+    double weightKg,
+    int? reps,
+    int? rir,
+  ) => {'setType': setType, 'weightKg': weightKg, 'reps': reps, 'rir': rir};
+}

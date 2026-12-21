@@ -37,6 +37,12 @@ class ApiClient {
   Future<Map<String, dynamic>> getObject(String path) async =>
       _asObject(await _sendJson('GET', path));
 
+  /// For an endpoint that answers 204 without a body when there is nothing.
+  Future<Map<String, dynamic>?> getOptionalObject(String path) async {
+    final body = await _sendJson('GET', path);
+    return body.trim().isEmpty ? null : _asObject(body);
+  }
+
   Future<List<Map<String, dynamic>>> getList(String path) async {
     try {
       final decoded = jsonDecode(await _sendJson('GET', path));
@@ -95,6 +101,10 @@ class ApiClient {
       _sendJson('PUT', path, body: body);
 
   Future<void> delete(String path) => _sendJson('DELETE', path);
+
+  /// For a DELETE that answers with the changed object.
+  Future<Map<String, dynamic>> deleteObject(String path) async =>
+      _asObject(await _sendJson('DELETE', path));
 
   Future<String> _sendJson(
     String method,

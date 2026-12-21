@@ -40,4 +40,9 @@ public sealed record ClientPlanDetailsResponse(
     DateOnly? EndDate,
     DateTime CreatedAt,
     string? CancellationReason,
-    IReadOnlyList<ClientPlanStatusChangeResponse> History);
+    IReadOnlyList<ClientPlanStatusChangeResponse> History,
+    IReadOnlyList<ClientPlanWorkoutResponse> Workouts);
+
+// A workout of the client's personal copy, to start a logged workout from. Id is only for calls to the API.
+// Workouts are listed only to the owning client while the plan is Confirmed; otherwise the list is empty.
+public sealed record ClientPlanWorkoutResponse(int Id, string Name, int ExerciseCount);

@@ -323,7 +323,8 @@ Includes the base of should-have 1 (StartedAt/EndedAt, statuses, one active work
 
 **5.2 Mobile active workout** (1 day)
 - Goal: client logs a workout on the phone.
-- Mobile: start from plan or empty (the plan list has two sections: "Kupljeni" Confirmed plans and "Vlastiti" own plans), elapsed timer from StartedAt, set rows (weight, reps, RIR, complete checkbox) built on the shared set row from 3.2, plan targets shown as a range "8-12" when `TargetRepsMax` is set, add exercises including custom, local rest timer (no background notification), finish and discard with confirmation dialogs, resume active workout after app restart.
+- Backend (added at approval, 2026-12-21; the step first said "no API change"): `GET /client-plans/{id}` carries `Workouts` (id, name, exercise count) of the personal copy, only for the owning client and only while the ClientPlan is Confirmed; empty for everyone else and for other statuses, other clients still get 404. No migration. API tests for owner, other client, trainer, admin and status.
+- Mobile: start from plan or empty (the plan list has two sections: "Kupljeni" Confirmed plans and "Vlastiti" own plans; the entry is a card on Početna, no fifth tab), elapsed timer from StartedAt, set rows (weight, reps, RIR, complete checkbox) built on the shared set row from 3.2, plan targets shown as a range "8-12" when `TargetRepsMax` is set, add exercises including custom, local rest timer (default 90 s, choices 60, 90, 120, 180, haptic buzz at zero, no background notification), reordering of exercises during the workout (session only, never changes the plan), finish and discard with confirmation dialogs, resume active workout after app restart (the server is the source of truth).
 - Checklist: F, H
 - Done when: a full workout is logged and finished on the AVD.
 - Verify: manual AVD run.

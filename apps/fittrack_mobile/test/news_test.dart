@@ -6,6 +6,8 @@ import 'package:fittrack_shared/fittrack_shared.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'workout_fakes.dart';
+
 NewsListItem listItem(int id, String title) => NewsListItem(
   id: id,
   title: title,
@@ -80,7 +82,7 @@ User client() => const User(
 );
 
 Future<void> pumpHome(WidgetTester tester, NewsService service) async {
-  tester.view.physicalSize = const Size(800, 1800);
+  tester.view.physicalSize = const Size(800, 2600);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
@@ -90,7 +92,16 @@ Future<void> pumpHome(WidgetTester tester, NewsService service) async {
       supportedLocales: AppLocalization.supportedLocales,
       localizationsDelegates: AppLocalization.delegates,
       home: Scaffold(
-        body: ClientHomeScreen(user: client(), news: service),
+        body: ClientHomeScreen(
+          user: client(),
+          news: service,
+          workouts: FakeWorkoutService(),
+          clientPlans: FakeBoughtPlans(),
+          personalPlans: FakeOwnPlans(),
+          exercises: FakeWorkoutExercises(),
+          muscleGroups: FakeOptions(),
+          equipmentTypes: FakeOptions(),
+        ),
       ),
     ),
   );

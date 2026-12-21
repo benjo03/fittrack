@@ -2,12 +2,29 @@ import 'package:fittrack_shared/fittrack_shared.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../widgets/latest_news_section.dart';
+import '../widgets/workout_card.dart';
 
 class ClientHomeScreen extends StatelessWidget {
-  const ClientHomeScreen({super.key, required this.user, required this.news});
+  const ClientHomeScreen({
+    super.key,
+    required this.user,
+    required this.news,
+    required this.workouts,
+    required this.clientPlans,
+    required this.personalPlans,
+    required this.exercises,
+    required this.muscleGroups,
+    required this.equipmentTypes,
+  });
 
   final User user;
   final NewsService news;
+  final WorkoutService workouts;
+  final ClientPlanService clientPlans;
+  final PersonalPlanService personalPlans;
+  final ExerciseService exercises;
+  final ReferenceDataService muscleGroups;
+  final ReferenceDataService equipmentTypes;
 
   @override
   Widget build(BuildContext context) {
@@ -22,6 +39,15 @@ class ClientHomeScreen extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         const Text('Prijavljeni ste kao klijent.'),
+        const SizedBox(height: 24),
+        WorkoutCard(
+          service: workouts,
+          clientPlans: clientPlans,
+          personalPlans: personalPlans,
+          exercises: exercises,
+          muscleGroups: muscleGroups,
+          equipmentTypes: equipmentTypes,
+        ),
         const SizedBox(height: 24),
         LatestNewsSection(service: news),
       ],

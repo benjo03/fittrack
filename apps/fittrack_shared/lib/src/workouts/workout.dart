@@ -1,0 +1,200 @@
+import '../api/api_exception.dart';
+import '../formatting/date_format.dart';
+
+/// The statuses of a logged workout, equal to the API's `WorkoutLogStatus`.
+abstract final class WorkoutStatuses {
+  static const inProgress = 'InProgress';
+  static const completed = 'Completed';
+  static const discarded = 'Discarded';
+}
+
+/// A set target of the plan for one exercise. The range is `targetReps` to
+/// `targetRepsMax` when the maximum is set.
+class PlanTarget {
+  const PlanTarget({
+    required this.order,
+    required this.setType,
+    required this.targetReps,
+    required this.targetRepsMax,
+    required this.targetRir,
+    required this.isUnilateral,
+  });
+
+  factory PlanTarget.fromJson(Map<String, dynamic> json) => switch (json) {
+    {
+      'order': final int order,
+      'setType': final String setType,
+      'targetReps': final int targetReps,
+      'isUnilateral': final bool isUnilateral,
+    } =>
+      PlanTarget(
+        order: order,
+        setType: setType,
+        targetReps: targetReps,
+        targetRepsMax: json['targetRepsMax'] as int?,
+        targetRir: json['targetRir'] as int?,
+        isUnilateral: isUnilateral,
+      ),
+    _ => throw const ApiException(ApiException.genericMessage),
+  };
+
+  final int order;
+  final String setType;
+  final int targetReps;
+  final int? targetRepsMax;
+  final int? targetRir;
+  final bool isUnilateral;
+}
+
+/// One set of a logged exercise. It counts as done when [completedAt] is set.
+class WorkoutSet {
+  const WorkoutSet({
+    required this.id,
+    required this.order,
+    required this.setType,
+    required this.weightKg,
+    required this.reps,
+    required this.rir,
+    required this.completedAt,
+  });
+
+  factory WorkoutSet.fromJson(Map<String, dynamic> json) => switch (json) {
+    {
+      'id': final int id,
+      'order': final int order,
+      'setType': final String setType,
+      'weightKg': final num weightKg,
+    } =>
+      WorkoutSet(
+        id: id,
+        order: order,
+        setType: setType,
+        weightKg: weightKg.toDouble(),
+        reps: json['reps'] as int?,
+        rir: json['rir'] as int?,
+        completedAt: json['completedAt'] is String
+            ? parseServerTime(json['completedAt'] as String)
+            : null,
+      ),
+    _ => throw const ApiException(ApiException.genericMessage),
+  };
+
+  /// Used only in calls to the API, never shown.
+  final int id;
+  final int order;
+  final String setType;
+  final double weightKg;
+  final int? reps;
+  final int? rir;
+  final DateTime? completedAt;
+
+  bool get isCompleted => completedAt != null;
+  bool get isWarmUp => setType == 'WarmUp';
+}
+
+/// An exercise of a logged workout with its sets and the plan's targets.
+class WorkoutExercise {
+  const WorkoutExercise({
+    required this.id,
+    required this.exerciseId,
+    required this.exerciseName,
+    required this.muscleGroupName,
+    required this.imageUrl,
+    required this.order,
+    required this.sets,
+    required this.targets,
+  });
+
+  factory WorkoutExercise.fromJson(Map<String, dynamic> json) => switch (json) {
+    {
+      'id': final int id,
+      'exerciseId': final int exerciseId,
+      'exerciseName': final String exerciseName,
+      'muscleGroupName': final String muscleGroupName,
+      'order': final int order,
+      'sets': final List<dynamic> sets,
+      'targets': final List<dynamic> targets,
+    } =>
+      WorkoutExercise(
+        id: id,
+        exerciseId: exerciseId,
+        exerciseName: exerciseName,
+        muscleGroupName: muscleGroupName,
+        imageUrl: json['imageUrl'] as String?,
+        order: order,
+        sets: sets
+            .cast<Map<String, dynamic>>()
+            .map(WorkoutSet.fromJson)
+            .toList(),
+        targets: targets
+            .cast<Map<String, dynamic>>()
+            .map(PlanTarget.fromJson)
+            .toList(),
+      ),
+    _ => throw const ApiException(ApiException.genericMessage),
+  };
+
+  /// The id of this exercise inside the workout, used only in calls.
+  final int id;
+  final int exerciseId;
+  final String exerciseName;
+  final String muscleGroupName;
+  final String? imageUrl;
+  final int order;
+  final List<WorkoutSet> sets;
+  final List<PlanTarget> targets;
+
+  /// The target of the set at [index], or null when the plan has none for it.
+  PlanTarget? targetFor(int index) =>
+      index < targets.length ? targets[index] : null;
+}
+
+/// A logged workout as the API returns it.
+class Workout {
+  const Workout({
+    required this.id,
+    required this.name,
+    required this.status,
+    required this.startedAt,
+    required this.endedAt,
+    required this.exercises,
+  });
+
+  factory Workout.fromJson(Map<String, dynamic> json) => switch (json) {
+    {
+      'id': final int id,
+      'name': final String name,
+      'status': final String status,
+      'startedAt': final String startedAt,
+      'exercises': final List<dynamic> exercises,
+    } =>
+      Workout(
+        id: id,
+        name: name,
+        status: status,
+        startedAt: parseServerTime(startedAt),
+        endedAt: json['endedAt'] is String
+            ? parseServerTime(json['endedAt'] as String)
+            : null,
+        exercises: exercises
+            .cast<Map<String, dynamic>>()
+            .map(WorkoutExercise.fromJson)
+            .toList(),
+      ),
+    _ => throw const ApiException(ApiException.genericMessage),
+  };
+
+  /// Used only in calls to the API, never shown.
+  final int id;
+  final String name;
+  final String status;
+  final DateTime startedAt;
+  final DateTime? endedAt;
+  final List<WorkoutExercise> exercises;
+
+  int get completedSetCount => exercises.fold(
+    0,
+    (sum, exercise) =>
+        sum + exercise.sets.where((value) => value.isCompleted).length,
+  );
+}

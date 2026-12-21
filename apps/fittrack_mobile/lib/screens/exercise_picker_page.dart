@@ -3,16 +3,23 @@ import 'dart:async';
 import 'package:fittrack_shared/fittrack_shared.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'custom_exercise_page.dart';
+
 /// Search the exercise catalog and pick one. Closes with the chosen exercise.
 class ExercisePickerPage extends StatefulWidget {
   const ExercisePickerPage({
     super.key,
     required this.service,
     required this.muscleGroups,
+    this.equipmentTypes,
   });
 
   final ExerciseService service;
   final List<ReferenceOption> muscleGroups;
+
+  /// When set, the page offers "Nova vlastita vježba" and closes with the
+  /// exercise the user created.
+  final List<ReferenceOption>? equipmentTypes;
 
   @override
   State<ExercisePickerPage> createState() => _ExercisePickerPageState();
@@ -89,6 +96,22 @@ class _ExercisePickerPageState extends State<ExercisePickerPage> {
     }
   }
 
+  Future<void> _createCustom() async {
+    final navigator = Navigator.of(context);
+    final created = await navigator.push<Exercise>(
+      MaterialPageRoute(
+        builder: (_) => CustomExercisePage(
+          service: widget.service,
+          muscleGroups: widget.muscleGroups,
+          equipmentTypes: widget.equipmentTypes!,
+        ),
+      ),
+    );
+    if (created != null && navigator.mounted) {
+      navigator.pop(created);
+    }
+  }
+
   void _onSearchChanged(String _) {
     _searchTimer?.cancel();
     _searchTimer = Timer(_searchDelay, () => _load(reset: true));
@@ -99,7 +122,17 @@ class _ExercisePickerPageState extends State<ExercisePickerPage> {
     final theme = Theme.of(context);
 
     return Scaffold(
-      appBar: const PageAppBar(title: 'Odabir vježbe'),
+      appBar: PageAppBar(
+        title: 'Odabir vježbe',
+        actions: [
+          if (widget.equipmentTypes != null)
+            IconButton(
+              icon: const Icon(Icons.add),
+              tooltip: 'Nova vlastita vježba',
+              onPressed: _createCustom,
+            ),
+        ],
+      ),
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(16),

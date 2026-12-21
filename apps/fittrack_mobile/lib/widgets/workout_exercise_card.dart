@@ -1,0 +1,497 @@
+import 'package:fittrack_shared/fittrack_shared.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'workout_number_field.dart';
+
+/// The values of one set as they are sent to the API.
+class WorkoutSetValues {
+  const WorkoutSetValues({
+    required this.setType,
+    required this.weightKg,
+    required this.reps,
+    required this.rir,
+  });
+
+  final String setType;
+  final double weightKg;
+  final int? reps;
+  final int? rir;
+
+  @override
+  bool operator ==(Object other) =>
+      other is WorkoutSetValues &&
+      other.setType == setType &&
+      other.weightKg == weightKg &&
+      other.reps == reps &&
+      other.rir == rir;
+
+  @override
+  int get hashCode => Object.hash(setType, weightKg, reps, rir);
+}
+
+/// What a card asks the page to do on the server. Each call changes the
+/// workout there; a failure is an [ApiException] the card shows.
+class WorkoutSetActions {
+  const WorkoutSetActions({
+    required this.add,
+    required this.update,
+    required this.complete,
+    required this.remove,
+    required this.onCompleted,
+  });
+
+  /// Creates the set and returns its id.
+  final Future<int> Function(WorkoutExercise exercise, WorkoutSetValues values)
+  add;
+  final Future<void> Function(
+    WorkoutExercise exercise,
+    int setId,
+    WorkoutSetValues values,
+  )
+  update;
+  final Future<void> Function(WorkoutExercise exercise, int setId) complete;
+  final Future<void> Function(WorkoutExercise exercise, int setId) remove;
+
+  /// Called after a set was completed, to start the rest timer.
+  final VoidCallback onCompleted;
+}
+
+enum _CardAction { moveUp, moveDown, remove }
+
+/// An exercise of the active workout with its set rows. A set is created on
+/// the server when it is completed (it needs its reps then), so a row that is
+/// not completed lives only on the phone until then.
+class WorkoutExerciseCard extends StatefulWidget {
+  const WorkoutExerciseCard({
+    super.key,
+    required this.exercise,
+    required this.exercises,
+    required this.actions,
+    required this.canMoveUp,
+    required this.canMoveDown,
+    required this.onMove,
+    required this.onRemove,
+    required this.dragHandle,
+  });
+
+  final WorkoutExercise exercise;
+  final ExerciseService exercises;
+  final WorkoutSetActions actions;
+  final bool canMoveUp;
+  final bool canMoveDown;
+  final void Function(int direction) onMove;
+  final VoidCallback onRemove;
+
+  /// Wraps the card header so a long press starts the drag.
+  final Widget Function(Widget child) dragHandle;
+
+  @override
+  State<WorkoutExerciseCard> createState() => _WorkoutExerciseCardState();
+}
+
+class _Row {
+  _Row({
+    this.serverId,
+    required this.type,
+    this.weightText = '',
+    this.reps,
+    this.rir,
+    this.isCompleted = false,
+  }) {
+    saved = values;
+  }
+
+  final Key key = UniqueKey();
+  int? serverId;
+  String type;
+  String weightText;
+  int? reps;
+  int? rir;
+  bool isCompleted;
+  bool isSaving = false;
+  String? error;
+
+  /// The values the server has for a completed row.
+  late WorkoutSetValues saved;
+
+  double get weight => WorkoutValidators.parseWeight(weightText) ?? 0;
+
+  WorkoutSetValues get values =>
+      WorkoutSetValues(setType: type, weightKg: weight, reps: reps, rir: rir);
+
+  /// The first problem of the typed values, or null when they are valid.
+  String? get validationError =>
+      WorkoutValidators.weight(weightText) ??
+      WorkoutValidators.reps(reps) ??
+      WorkoutValidators.rir(rir);
+}
+
+class _WorkoutExerciseCardState extends State<WorkoutExerciseCard> {
+  static const _thumbnailSize = 40.0;
+  static const _columns = [
+    SetColumn('Kg', flex: 2),
+    SetColumn('Ponavljanja', flex: 2),
+    SetColumn('RIR'),
+    SetColumn('Gotovo'),
+  ];
+
+  late final List<_Row> _rows = _initialRows();
+
+  List<_Row> _initialRows() {
+    final exercise = widget.exercise;
+    final rows = [
+      for (final set in exercise.sets)
+        _Row(
+          serverId: set.id,
+          type: set.setType,
+          weightText: _formatWeight(set.weightKg),
+          reps: set.reps,
+          rir: set.rir,
+          isCompleted: set.isCompleted,
+        ),
+    ];
+    for (var i = rows.length; i < exercise.targets.length; i++) {
+      rows.add(_Row(type: exercise.targets[i].setType));
+    }
+    if (rows.isEmpty) {
+      rows.add(_Row(type: SetTypes.normal));
+    }
+    return rows;
+  }
+
+  static String _formatWeight(double value) {
+    if (value == 0) {
+      return '';
+    }
+    return value == value.roundToDouble()
+        ? value.toStringAsFixed(0)
+        : value.toString();
+  }
+
+  bool get _canAddSet => _rows.length < WorkoutValidators.maxSetsPerExercise;
+
+  void _addSet() {
+    final last = _rows.isEmpty ? null : _rows.last;
+    setState(
+      () => _rows.add(
+        _Row(
+          type: SetTypes.normal,
+          weightText: last?.weightText ?? '',
+          reps: last?.reps,
+          rir: last?.rir,
+        ),
+      ),
+    );
+  }
+
+  String _messageOf(ApiException error, [String? field]) {
+    final fields = error.fieldErrors;
+    if (field != null && fields[field] != null) {
+      return fields[field]!.join(' ');
+    }
+    return fields.values.isEmpty ? error.message : fields.values.first.first;
+  }
+
+  Future<void> _complete(_Row row) async {
+    final problem = row.validationError;
+    if (problem != null) {
+      setState(() => row.error = problem);
+      return;
+    }
+
+    setState(() {
+      row.isSaving = true;
+      row.error = null;
+    });
+    try {
+      final values = row.values;
+      final id = row.serverId;
+      if (id == null) {
+        row.serverId = await widget.actions.add(widget.exercise, values);
+      } else {
+        await widget.actions.update(widget.exercise, id, values);
+      }
+      await widget.actions.complete(widget.exercise, row.serverId!);
+      row
+        ..isCompleted = true
+        ..saved = values;
+      widget.actions.onCompleted();
+    } on ApiException catch (error) {
+      if (mounted) {
+        setState(() => row.error = _messageOf(error));
+      }
+    } finally {
+      if (mounted) {
+        setState(() => row.isSaving = false);
+      }
+    }
+  }
+
+  /// Saves an edit of a completed set when its field loses focus.
+  Future<void> _saveEdit(_Row row) async {
+    final id = row.serverId;
+    if (!row.isCompleted || id == null || row.isSaving) {
+      return;
+    }
+    final problem = row.validationError;
+    if (problem != null) {
+      setState(() => row.error = problem);
+      return;
+    }
+    if (row.values == row.saved) {
+      if (row.error != null) {
+        setState(() => row.error = null);
+      }
+      return;
+    }
+
+    setState(() {
+      row.isSaving = true;
+      row.error = null;
+    });
+    try {
+      await widget.actions.update(widget.exercise, id, row.values);
+      row.saved = row.values;
+    } on ApiException catch (error) {
+      if (mounted) {
+        setState(() => row.error = _messageOf(error));
+      }
+    } finally {
+      if (mounted) {
+        setState(() => row.isSaving = false);
+      }
+    }
+  }
+
+  void _toggleType(_Row row) {
+    setState(
+      () => row.type = row.type == SetTypes.warmUp
+          ? SetTypes.normal
+          : SetTypes.warmUp,
+    );
+    _saveEdit(row);
+  }
+
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  /// A row that was not completed is dropped at once. When the server already
+  /// has it (a failed completion), it is removed there too.
+  Future<void> _removeDraft(_Row row) async {
+    setState(() => _rows.remove(row));
+    final id = row.serverId;
+    if (id == null) {
+      return;
+    }
+    try {
+      await widget.actions.remove(widget.exercise, id);
+    } on ApiException catch (error) {
+      _showMessage(error.message);
+    }
+  }
+
+  Future<void> _removeCompleted(_Row row) async {
+    final confirmed = await showConfirmDialog(
+      context,
+      title: 'Ukloniti seriju?',
+      message: 'Završena serija će biti uklonjena iz treninga.',
+      confirmLabel: 'Ukloni',
+    );
+    if (!confirmed || !mounted) {
+      return;
+    }
+    try {
+      await widget.actions.remove(widget.exercise, row.serverId!);
+      if (mounted) {
+        setState(() => _rows.remove(row));
+      }
+    } on ApiException catch (error) {
+      _showMessage(error.message);
+    }
+  }
+
+  String? get _planSummary {
+    final targets = widget.exercise.targets;
+    if (targets.isEmpty) {
+      return null;
+    }
+    final parts = [
+      for (final target in targets)
+        RepsFormat.format(target.targetReps, target.targetRepsMax),
+    ];
+    return 'Plan: ${parts.join(' · ')} ponavljanja';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final exercise = widget.exercise;
+    var workingNumber = 0;
+
+    return Card(
+      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            widget.dragHandle(_buildHeader(theme)),
+            const SizedBox(height: 8),
+            const SetTableHeader(columns: _columns),
+            const SizedBox(height: 4),
+            for (var i = 0; i < _rows.length; i++)
+              _buildRow(
+                _rows[i],
+                i,
+                _rows[i].type == SetTypes.warmUp ? 'W' : '${++workingNumber}',
+                exercise.targetFor(i),
+              ),
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: _canAddSet ? _addSet : null,
+                icon: const Icon(Icons.add),
+                label: const Text('Dodaj seriju'),
+              ),
+            ),
+            if (!_canAddSet)
+              Text(
+                'Vježba može imati najviše '
+                '${WorkoutValidators.maxSetsPerExercise} serija.',
+                style: theme.textTheme.bodySmall,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildHeader(ThemeData theme) {
+    final exercise = widget.exercise;
+    final summary = _planSummary;
+
+    return Row(
+      children: [
+        ExerciseImage(
+          service: widget.exercises,
+          imageUrl: exercise.imageUrl,
+          size: _thumbnailSize,
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(exercise.exerciseName, style: theme.textTheme.titleMedium),
+              Text(exercise.muscleGroupName, style: theme.textTheme.bodySmall),
+              if (summary != null)
+                Text(summary, style: theme.textTheme.bodySmall),
+            ],
+          ),
+        ),
+        PopupMenuButton<_CardAction>(
+          tooltip: 'Radnje nad vježbom',
+          onSelected: (action) => switch (action) {
+            _CardAction.moveUp => widget.onMove(-1),
+            _CardAction.moveDown => widget.onMove(1),
+            _CardAction.remove => widget.onRemove(),
+          },
+          itemBuilder: (_) => [
+            PopupMenuItem(
+              value: _CardAction.moveUp,
+              enabled: widget.canMoveUp,
+              child: Text(
+                widget.canMoveUp
+                    ? 'Pomjeri gore'
+                    : 'Pomjeri gore (već je prva u treningu)',
+              ),
+            ),
+            PopupMenuItem(
+              value: _CardAction.moveDown,
+              enabled: widget.canMoveDown,
+              child: Text(
+                widget.canMoveDown
+                    ? 'Pomjeri dolje'
+                    : 'Pomjeri dolje (već je zadnja u treningu)',
+              ),
+            ),
+            const PopupMenuItem(
+              value: _CardAction.remove,
+              child: Text('Ukloni vježbu'),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildRow(_Row row, int index, String label, PlanTarget? target) {
+    final targetReps = target == null
+        ? null
+        : RepsFormat.format(target.targetReps, target.targetRepsMax);
+    final name = '${index + 1}. serija';
+
+    return SetRow(
+      dismissKey: row.key,
+      numberLabel: label,
+      isWarmUp: row.type == SetTypes.warmUp,
+      onToggleType: () => _toggleType(row),
+      columns: _columns,
+      canRemove: !row.isCompleted && !row.isSaving,
+      onRemove: () => _removeDraft(row),
+      onRemoveBlocked: () {
+        if (row.isCompleted && !row.isSaving) {
+          _removeCompleted(row);
+        }
+      },
+      error: row.error,
+      cells: [
+        WorkoutNumberField(
+          initialText: row.weightText,
+          isDecimal: true,
+          hint: '0',
+          semanticLabel: 'Težina u kilogramima, $name',
+          hasError:
+              row.error != null &&
+              WorkoutValidators.weight(row.weightText) != null,
+          onChanged: (value) => row.weightText = value,
+          onBlur: () => _saveEdit(row),
+        ),
+        WorkoutNumberField(
+          initialText: row.reps?.toString() ?? '',
+          hint: targetReps,
+          semanticLabel: 'Broj ponavljanja, $name',
+          hasError:
+              row.error != null && WorkoutValidators.reps(row.reps) != null,
+          onChanged: (value) => row.reps = int.tryParse(value.trim()),
+          onBlur: () => _saveEdit(row),
+        ),
+        WorkoutNumberField(
+          initialText: row.rir?.toString() ?? '',
+          hint: target?.targetRir?.toString(),
+          semanticLabel: 'Ponavljanja u rezervi, $name',
+          hasError: row.error != null && WorkoutValidators.rir(row.rir) != null,
+          onChanged: (value) => row.rir = int.tryParse(value.trim()),
+          onBlur: () => _saveEdit(row),
+        ),
+        Tooltip(
+          message: row.isSaving
+              ? 'Čuvanje je u toku.'
+              : row.isCompleted
+              ? 'Serija je završena.'
+              : 'Označi seriju završenom',
+          child: Checkbox(
+            value: row.isCompleted,
+            onChanged: row.isCompleted || row.isSaving
+                ? null
+                : (_) => _complete(row),
+          ),
+        ),
+      ],
+    );
+  }
+}

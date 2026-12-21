@@ -79,6 +79,8 @@ public sealed partial class ClientPlanService(
                 change.Reason))
             .ToListAsync(cancellationToken);
 
+        var workouts = await LoadWorkoutsAsync(id, row.Status, cancellationToken);
+
         return new ClientPlanDetailsResponse(
             row.Id,
             row.PlanName,
@@ -93,7 +95,30 @@ public sealed partial class ClientPlanService(
             row.EndDate,
             row.CreatedAt,
             row.CancellationReason,
-            history);
+            history,
+            workouts);
+    }
+
+    // Only the owning client sees the workouts, and only while the plan is Confirmed: that is when a workout can be
+    // started from them. For everyone else (trainer, admin, other statuses) the list is empty.
+    private async Task<IReadOnlyList<ClientPlanWorkoutResponse>> LoadWorkoutsAsync(
+        int clientPlanId,
+        ClientPlanStatus status,
+        CancellationToken cancellationToken)
+    {
+        if (status != ClientPlanStatus.Confirmed || !currentUser.IsInRole(AppRoles.Client))
+        {
+            return [];
+        }
+
+        var userId = currentUser.UserId;
+        return await context.ClientPlans
+            .AsNoTracking()
+            .Where(item => item.Id == clientPlanId && item.ClientId == userId && item.PersonalPlan != null)
+            .SelectMany(item => item.PersonalPlan!.Workouts)
+            .OrderBy(workout => workout.Order)
+            .Select(workout => new ClientPlanWorkoutResponse(workout.Id, workout.Name, workout.Exercises.Count))
+            .ToListAsync(cancellationToken);
     }
 
     private async Task<PagedResult<ClientPlanListItemResponse>> ListAsync(

@@ -568,6 +568,49 @@ public sealed class ClientPlanTests
     }
 
     [Fact]
+    public async Task Details_list_the_workouts_of_the_copy_only_for_the_owning_client_while_confirmed()
+    {
+        await using var session = await StartAsync();
+        var id = await BuyAsync(session);
+        var path = $"{ApiRoutes.ClientPlans}/{id}";
+
+        using var pendingForClient = await session.App.SendAsync(HttpMethod.Get, path, session.Client);
+        using var accept = await ActAsync(session, id, "accept", session.Trainer);
+        using var confirmedForClient = await session.App.SendAsync(HttpMethod.Get, path, session.Client);
+        using var confirmedForTrainer = await session.App.SendAsync(HttpMethod.Get, path, session.Trainer);
+        using var confirmedForAdmin = await session.App.SendAsync(HttpMethod.Get, path, session.Admin);
+        using var confirmedForOtherClient = await session.App.SendAsync(HttpMethod.Get, path, session.Client2);
+        using var cancel = await ActAsync(session, id, "cancel", session.Client, "Predomislio sam se.");
+        using var cancelledForClient = await session.App.SendAsync(HttpMethod.Get, path, session.Client);
+
+        Assert.Equal(0, (await pendingForClient.ReadJsonAsync()).GetProperty("workouts").GetArrayLength());
+        var workouts = (await confirmedForClient.ReadJsonAsync()).GetProperty("workouts");
+        Assert.True(workouts.GetArrayLength() > 0);
+        Assert.False(string.IsNullOrWhiteSpace(workouts[0].GetProperty("name").GetString()));
+        Assert.True(workouts[0].GetProperty("exerciseCount").GetInt32() > 0);
+        Assert.Equal(0, (await confirmedForTrainer.ReadJsonAsync()).GetProperty("workouts").GetArrayLength());
+        Assert.Equal(0, (await confirmedForAdmin.ReadJsonAsync()).GetProperty("workouts").GetArrayLength());
+        Assert.Equal(HttpStatusCode.NotFound, confirmedForOtherClient.StatusCode);
+        Assert.Equal(0, (await cancelledForClient.ReadJsonAsync()).GetProperty("workouts").GetArrayLength());
+    }
+
+    [Fact]
+    public async Task A_workout_of_the_copy_listed_in_the_details_can_be_started()
+    {
+        await using var session = await StartAsync();
+        var id = await BuyAsync(session);
+        using var accept = await ActAsync(session, id, "accept", session.Trainer);
+        using var details = await session.App.SendAsync(HttpMethod.Get, $"{ApiRoutes.ClientPlans}/{id}", session.Client);
+        var workoutId = (await details.ReadJsonAsync()).GetProperty("workouts")[0].GetProperty("id").GetInt32();
+
+        using var start = await session.App.SendAsync(
+            HttpMethod.Post, ApiRoutes.Workouts, session.Client, new { planWorkoutId = workoutId });
+
+        Assert.Equal(HttpStatusCode.Created, start.StatusCode);
+        Assert.Equal(id, (await start.ReadJsonAsync()).GetProperty("clientPlanId").GetInt32());
+    }
+
+    [Fact]
     public async Task A_publish_failure_of_the_e_mail_does_not_undo_the_change()
     {
         await using var session = await StartAsync();
