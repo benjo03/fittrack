@@ -873,6 +873,13 @@ namespace FitTrack.Api.Data.Migrations
                     b.Property<bool>("IsCurrent")
                         .HasColumnType("bit");
 
+                    b.Property<DateOnly?>("TargetDate")
+                        .HasColumnType("date");
+
+                    b.Property<decimal?>("TargetWeightKg")
+                        .HasPrecision(7, 2)
+                        .HasColumnType("decimal(7,2)");
+
                     b.Property<int>("UserId")
                         .HasColumnType("int");
 
@@ -882,7 +889,10 @@ namespace FitTrack.Api.Data.Migrations
                         .IsUnique()
                         .HasFilter("[IsCurrent] = 1");
 
-                    b.ToTable("UserGoals", (string)null);
+                    b.ToTable("UserGoals", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_UserGoals_TargetBothOrNeither", "([TargetWeightKg] IS NULL AND [TargetDate] IS NULL) OR ([TargetWeightKg] IS NOT NULL AND [TargetDate] IS NOT NULL)");
+                        });
                 });
 
             modelBuilder.Entity("FitTrack.Api.Entities.WorkoutLog", b =>

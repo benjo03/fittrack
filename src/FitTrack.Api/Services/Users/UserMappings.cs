@@ -1,3 +1,4 @@
+using FitTrack.Api.Constants;
 using FitTrack.Api.Dtos.Users;
 using FitTrack.Api.Entities;
 using FitTrack.Api.Entities.Enums;
@@ -18,7 +19,14 @@ public static class UserMappings
             user.HeightCm,
             user.Bio,
             role,
-            verificationStatus);
+            verificationStatus,
+            ImageUrl(user.ProfileImagePath));
+
+    // The file name changes with every upload, so the address changes and clients drop their cached bytes.
+    public static string? ImageUrl(string? imagePath) =>
+        imagePath is null
+            ? null
+            : $"{ApiRoutes.Users}/{ApiRoutes.Me}/{ImageConstants.ImageSuffix}?v={Path.GetFileNameWithoutExtension(imagePath)}";
 
     public static AdminUserResponse ToAdminResponse(this UserAccount account) =>
         new(

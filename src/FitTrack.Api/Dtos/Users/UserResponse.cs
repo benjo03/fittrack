@@ -13,4 +13,5 @@ public sealed record UserResponse(
     int? HeightCm,
     string? Bio,
     string Role,
-    TrainerVerificationStatus? TrainerVerificationStatus);
+    TrainerVerificationStatus? TrainerVerificationStatus,
+    string? ProfileImageUrl);

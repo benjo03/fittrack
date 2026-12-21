@@ -10,4 +10,8 @@ public class UserGoal
     public GoalType GoalType { get; set; }
     public bool IsCurrent { get; set; }
     public DateTime CreatedAt { get; set; }
+
+    // Both are set or both are null; a Maintain goal has neither.
+    public decimal? TargetWeightKg { get; set; }
+    public DateOnly? TargetDate { get; set; }
 }

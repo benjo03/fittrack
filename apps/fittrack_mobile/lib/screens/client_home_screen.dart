@@ -1,6 +1,7 @@
 import 'package:fittrack_shared/fittrack_shared.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../widgets/health_card.dart';
 import '../widgets/latest_news_section.dart';
 import '../widgets/workout_card.dart';
 
@@ -15,6 +16,7 @@ class ClientHomeScreen extends StatelessWidget {
     required this.exercises,
     required this.muscleGroups,
     required this.equipmentTypes,
+    required this.health,
   });
 
   final User user;
@@ -25,6 +27,7 @@ class ClientHomeScreen extends StatelessWidget {
   final ExerciseService exercises;
   final ReferenceDataService muscleGroups;
   final ReferenceDataService equipmentTypes;
+  final HealthService health;
 
   @override
   Widget build(BuildContext context) {
@@ -48,6 +51,8 @@ class ClientHomeScreen extends StatelessWidget {
           muscleGroups: muscleGroups,
           equipmentTypes: equipmentTypes,
         ),
+        const SizedBox(height: 24),
+        HealthCard(service: health),
         const SizedBox(height: 24),
         LatestNewsSection(service: news),
       ],

@@ -697,6 +697,7 @@ void main() {
               exercises: FakeWorkoutExercises(),
               muscleGroups: FakeOptions(),
               equipmentTypes: FakeOptions(),
+              health: FakeHealthService(),
             ),
           ),
         ),

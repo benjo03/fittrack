@@ -25,6 +25,8 @@ class SessionController extends ChangeNotifier {
 
   static const expiredMessage = 'Sesija je istekla. Prijavite se ponovo.';
   static const loggedOutMessage = 'Uspješno ste se odjavili.';
+  static const passwordChangedSignInMessage =
+      'Lozinka je promijenjena. Prijavite se ponovo.';
   static const logoutUnconfirmedMessage =
       'Odjavljeni ste na ovom uređaju, ali server nije potvrdio odjavu.';
   static const readFailedMessage =
@@ -116,6 +118,32 @@ class SessionController extends ChangeNotifier {
       return;
     }
     _user = user;
+    notifyListeners();
+  }
+
+  /// Takes over a changed profile that the server answered with.
+  void updateUser(User user) {
+    if (_status != SessionStatus.signedIn) {
+      return;
+    }
+    _user = user;
+    notifyListeners();
+  }
+
+  /// A password change ends every session of the account and answers with a
+  /// new token for this one. When that token cannot be kept on the device, the
+  /// user is signed out with a message, because the old token no longer works.
+  Future<void> adoptRenewedToken(AuthResponse response) async {
+    try {
+      await _storage.write(response.token);
+    } on TokenStorageException catch (error) {
+      debugPrint('Storing the session failed: ${error.cause.runtimeType}');
+      _client.token = null;
+      _signOut(passwordChangedSignInMessage);
+      return;
+    }
+    _client.token = response.token;
+    _user = response.user;
     notifyListeners();
   }
 

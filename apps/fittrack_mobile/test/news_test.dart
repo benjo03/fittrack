@@ -101,6 +101,7 @@ Future<void> pumpHome(WidgetTester tester, NewsService service) async {
           exercises: FakeWorkoutExercises(),
           muscleGroups: FakeOptions(),
           equipmentTypes: FakeOptions(),
+          health: FakeHealthService(),
         ),
       ),
     ),

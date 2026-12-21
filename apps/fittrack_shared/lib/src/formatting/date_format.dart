@@ -59,3 +59,15 @@ String formatListTime(DateTime value, {DateTime? now}) {
       ? formatTime(value)
       : formatDayLabel(value, now: current);
 }
+
+/// A calendar date as the API reads it: `2026-12-31`.
+String formatApiDate(DateTime value) {
+  String two(int number) => number.toString().padLeft(2, '0');
+  return '${value.year.toString().padLeft(4, '0')}-${two(value.month)}-${two(value.day)}';
+}
+
+/// Reads a calendar date of the API (`2026-12-31`) as a local date without a time.
+DateTime parseApiDate(String value) {
+  final parsed = DateTime.parse(value);
+  return DateTime(parsed.year, parsed.month, parsed.day);
+}

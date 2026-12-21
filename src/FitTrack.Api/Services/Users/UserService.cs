@@ -5,6 +5,7 @@ using FitTrack.Api.Dtos.Users;
 using FitTrack.Api.Exceptions;
 using FitTrack.Api.Services.Auth;
 using FitTrack.Api.Services.CurrentUser;
+using FitTrack.Api.Services.Files;
 using Microsoft.EntityFrameworkCore;
 
 namespace FitTrack.Api.Services.Users;
@@ -15,6 +16,7 @@ public sealed class UserService(
     ITokenService tokenService,
     ITokenStateService tokenState,
     ICurrentUserService currentUser,
+    IImageStorage imageStorage,
     ILogger<UserService> logger) : IUserService
 {
     public async Task<UserResponse> GetCurrentAsync(CancellationToken cancellationToken)
@@ -60,6 +62,51 @@ public sealed class UserService(
         }
 
         return user.ToResponse(account.Role, account.VerificationStatus);
+    }
+
+    public async Task<UserResponse> SetProfileImageAsync(IFormFile file, CancellationToken cancellationToken)
+    {
+        var account = await GetAccountAsync(cancellationToken);
+        var user = account.User;
+
+        var oldPath = user.ProfileImagePath;
+        var newPath = await imageStorage.SaveAsync(file, ImageConstants.ProfilesFolder, cancellationToken);
+        user.ProfileImagePath = newPath;
+        try
+        {
+            await context.SaveChangesAsync(cancellationToken);
+        }
+        catch
+        {
+            // The database still points at the old image, so the file just written would stay behind unused.
+            imageStorage.DeleteUploaded(newPath);
+            throw;
+        }
+
+        if (oldPath is not null)
+        {
+            imageStorage.DeleteUploaded(oldPath);
+        }
+
+        return user.ToResponse(account.Role, account.VerificationStatus);
+    }
+
+    public async Task<StoredImage> GetProfileImageAsync(CancellationToken cancellationToken)
+    {
+        var userId = currentUser.UserId;
+        var path = await context.Users
+            .AsNoTracking()
+            .Where(user => user.Id == userId)
+            .Select(user => user.ProfileImagePath)
+            .SingleOrDefaultAsync(cancellationToken);
+
+        if (path is null)
+        {
+            throw new NotFoundException(ValidationMessages.NoProfileImage);
+        }
+
+        return await imageStorage.OpenAsync(path, cancellationToken)
+            ?? throw new NotFoundException(ValidationMessages.NoProfileImage);
     }
 
     public async Task<AuthResponse> ChangePasswordAsync(ChangePasswordRequest request, CancellationToken cancellationToken)

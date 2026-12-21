@@ -304,4 +304,72 @@ void main() {
 
     expect(session.user?.firstName, 'Novo');
   });
+
+  test(
+    'a renewed token after a password change replaces the old one',
+    () async {
+      final storage = MemoryTokenStorage();
+      final (session, client) = sessionWith(
+        storage,
+        (_) async => loginAs(AppRoles.admin),
+      );
+      await session.login('u', 'p');
+
+      await session.adoptRenewedToken(
+        AuthResponse(
+          token: 'renewed',
+          user: User.fromJson({
+            ...userJson(AppRoles.admin),
+            'firstName': 'Novo',
+          }),
+        ),
+      );
+
+      expect(session.status, SessionStatus.signedIn);
+      expect(storage.token, 'renewed');
+      expect(client.token, 'renewed');
+      expect(session.user?.firstName, 'Novo');
+    },
+  );
+
+  test('a renewed token that cannot be stored signs the user out', () async {
+    final (session, client) = sessionWith(
+      BrokenTokenStorage(),
+      (_) async => loginAs(AppRoles.admin),
+    );
+
+    await session.adoptRenewedToken(
+      AuthResponse(
+        token: 'renewed',
+        user: User.fromJson(userJson(AppRoles.admin)),
+      ),
+    );
+
+    expect(session.status, SessionStatus.signedOut);
+    expect(client.token, isNull);
+    expect(
+      session.takeNotice(),
+      SessionController.passwordChangedSignInMessage,
+    );
+  });
+
+  test(
+    'a saved profile replaces the signed in user without a request',
+    () async {
+      var requests = 0;
+      final (session, _) = sessionWith(MemoryTokenStorage(), (_) async {
+        requests++;
+        return loginAs(AppRoles.admin);
+      });
+      await session.login('u', 'p');
+      final before = requests;
+
+      session.updateUser(
+        User.fromJson({...userJson(AppRoles.admin), 'firstName': 'Novo'}),
+      );
+
+      expect(session.user?.firstName, 'Novo');
+      expect(requests, before);
+    },
+  );
 }

@@ -17,7 +17,7 @@ public static class ValidationRules
     public const string ResetCodePattern = "^[0-9]{6}$";
 
     public const int MinAgeYears = 13;
-    public const int MaxAgeYears = 100;
-    public const int MinHeightCm = 100;
-    public const int MaxHeightCm = 250;
+    public const int MaxAgeYears = 120;
+    public const int MinHeightCm = 50;
+    public const int MaxHeightCm = 260;
 }

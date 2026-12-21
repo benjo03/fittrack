@@ -4,6 +4,7 @@ public static class ImageConstants
 {
     public const string ExercisesFolder = "exercises";
     public const string NewsFolder = "news";
+    public const string ProfilesFolder = "profiles";
     public const string FileField = "file";
 
     public const string Png = "image/png";

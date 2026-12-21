@@ -3,6 +3,7 @@ using FitTrack.Api.Constants;
 
 namespace FitTrack.Api.Validation;
 
+// The user must be at least MinAgeYears and at most MaxAgeYears years old today.
 [AttributeUsage(AttributeTargets.Property)]
 public sealed class AgeRangeAttribute : ValidationAttribute
 {
@@ -20,6 +21,6 @@ public sealed class AgeRangeAttribute : ValidationAttribute
 
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
         return birthDate <= today.AddYears(-ValidationRules.MinAgeYears)
-            && birthDate > today.AddYears(-(ValidationRules.MaxAgeYears + 1));
+            && birthDate >= today.AddYears(-ValidationRules.MaxAgeYears);
     }
 }

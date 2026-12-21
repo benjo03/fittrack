@@ -10,6 +10,7 @@ public static class ApiRoutes
     public const string Exercises = "/exercises";
     public const string TrainerVerifications = "/trainer-verifications";
     public const string Users = "/users";
+    public const string Me = "me";
     public const string Plans = "/plans";
     public const string PersonalPlans = "/personal-plans";
     public const string PlanCatalog = "/plan-catalog";
@@ -20,4 +21,6 @@ public static class ApiRoutes
     public const string Chat = "/chat";
     public const string News = "/news";
     public const string Workouts = "/workouts";
+    public const string HealthLogs = "/health-logs";
+    public const string Goals = "/goals";
 }

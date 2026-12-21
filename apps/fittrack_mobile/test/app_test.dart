@@ -488,6 +488,10 @@ void main() {
 
     await tapText(tester, 'Nalog');
     expect(find.text('u@fittrack.test'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Odjava'), 200);
+    // The welcome message covers the lower part of the screen until it closes.
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pumpAndSettle();
     await tapText(tester, 'Odjava');
     await tapText(tester, 'Odjavi se');
 

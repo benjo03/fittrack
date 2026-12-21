@@ -55,6 +55,8 @@ class _HomeShellState extends State<HomeShell> {
   late final _personalPlans = PersonalPlanService(widget.client);
   late final _exercises = ExerciseService(widget.client);
   late final _news = NewsService(widget.client);
+  late final _profile = ProfileService(widget.client);
+  late final _health = HealthService(widget.client);
   late final _workouts = WorkoutService(widget.client);
   late final _notifications = NotificationCenter(
     service: NotificationService(widget.client),
@@ -281,6 +283,7 @@ class _HomeShellState extends State<HomeShell> {
           exercises: _exercises,
           muscleGroups: _muscleGroups,
           equipmentTypes: _equipmentTypes,
+          health: _health,
         ),
         (_Tab.plans, _) => TrainerPlansScreen(
           session: widget.session,
@@ -305,7 +308,11 @@ class _HomeShellState extends State<HomeShell> {
           exercises: _exercises,
           splitTypes: _splitTypes,
         ),
-        _ => AccountScreen(session: widget.session, user: user),
+        _ => AccountScreen(
+          session: widget.session,
+          user: user,
+          profile: _profile,
+        ),
       },
       bottomNavigationBar: NavigationBar(
         selectedIndex: _index,

@@ -1,4 +1,5 @@
 import '../api/api_exception.dart';
+import '../formatting/date_format.dart';
 
 /// The parts of the API's `UserResponse` that the applications use.
 class User {
@@ -9,7 +10,11 @@ class User {
     required this.lastName,
     required this.role,
     this.phoneNumber,
+    this.gender,
+    this.dateOfBirth,
+    this.heightCm,
     this.bio,
+    this.profileImageUrl,
     this.trainerVerificationStatus,
   });
 
@@ -29,7 +34,14 @@ class User {
         lastName: lastName,
         role: role,
         phoneNumber: _optional(json['phoneNumber']),
+        gender: _optional(json['gender']),
+        dateOfBirth: switch (_optional(json['dateOfBirth'])) {
+          final String value => parseApiDate(value),
+          null => null,
+        },
+        heightCm: json['heightCm'] is int ? json['heightCm'] as int : null,
         bio: _optional(json['bio']),
+        profileImageUrl: _optional(json['profileImageUrl']),
         trainerVerificationStatus: _optional(json['trainerVerificationStatus']),
       ),
     _ => throw const ApiException(ApiException.genericMessage),
@@ -41,7 +53,17 @@ class User {
   final String lastName;
   final String role;
   final String? phoneNumber;
+
+  /// One of `Genders.all`.
+  final String? gender;
+
+  /// A calendar date without a time.
+  final DateTime? dateOfBirth;
+  final int? heightCm;
   final String? bio;
+
+  /// The address of the user's own photo, which changes with every upload.
+  final String? profileImageUrl;
 
   /// Set for trainers only, one of `TrainerVerificationStatuses`.
   final String? trainerVerificationStatus;

@@ -441,3 +441,150 @@ Widget workoutApp(Widget home) => MaterialApp(
   localizationsDelegates: AppLocalization.delegates,
   home: home,
 );
+
+class FakeHealthService extends HealthService {
+  FakeHealthService({List<HealthLogEntry>? entries, this.goal})
+    : entries = entries ?? [],
+      super(workoutClient);
+
+  final List<HealthLogEntry> entries;
+  Goal? goal;
+  final storedGoals = <Goal>[];
+  ApiException? failure;
+  final calls = <String>[];
+  int _nextId = 100;
+
+  void _failIfAsked() {
+    final error = failure;
+    if (error != null) {
+      failure = null;
+      throw error;
+    }
+  }
+
+  @override
+  Future<PagedResult<HealthLogEntry>> list({
+    required int page,
+    required int pageSize,
+    DateTime? from,
+    DateTime? to,
+  }) async {
+    calls.add('list');
+    _failIfAsked();
+    final sorted = [...entries]..sort((a, b) => b.date.compareTo(a.date));
+    final items = sorted
+        .where(
+          (entry) =>
+              (from == null || !entry.date.isBefore(from)) &&
+              (to == null || !entry.date.isAfter(to)),
+        )
+        .toList();
+    return PagedResult(
+      items: items.skip((page - 1) * pageSize).take(pageSize).toList(),
+      page: page,
+      pageSize: pageSize,
+      totalCount: items.length,
+      totalPages: (items.length / pageSize).ceil(),
+    );
+  }
+
+  @override
+  Future<HealthLogEntry> create({
+    required DateTime date,
+    required double weightKg,
+    required int caloriesKcal,
+  }) async {
+    calls.add('create');
+    _failIfAsked();
+    final entry = HealthLogEntry(
+      id: _nextId++,
+      date: date,
+      weightKg: weightKg,
+      caloriesKcal: caloriesKcal,
+    );
+    entries.add(entry);
+    return entry;
+  }
+
+  @override
+  Future<HealthLogEntry> update(
+    int id, {
+    required DateTime date,
+    required double weightKg,
+    required int caloriesKcal,
+  }) async {
+    calls.add('update $id');
+    _failIfAsked();
+    entries.removeWhere((entry) => entry.id == id);
+    final entry = HealthLogEntry(
+      id: id,
+      date: date,
+      weightKg: weightKg,
+      caloriesKcal: caloriesKcal,
+    );
+    entries.add(entry);
+    return entry;
+  }
+
+  @override
+  Future<void> delete(int id) async {
+    calls.add('delete $id');
+    _failIfAsked();
+    entries.removeWhere((entry) => entry.id == id);
+  }
+
+  @override
+  Future<Goal?> currentGoal() async {
+    _failIfAsked();
+    return goal;
+  }
+
+  @override
+  Future<PagedResult<Goal>> goalHistory({
+    required int page,
+    required int pageSize,
+  }) async => PagedResult(
+    items: storedGoals,
+    page: 1,
+    pageSize: pageSize,
+    totalCount: storedGoals.length,
+    totalPages: 1,
+  );
+
+  @override
+  Future<Goal> setGoal(
+    String goalType, {
+    double? targetWeightKg,
+    DateTime? targetDate,
+  }) async {
+    calls.add(
+      targetWeightKg == null
+          ? 'goal $goalType'
+          : 'goal $goalType $targetWeightKg ${formatApiDate(targetDate!)}',
+    );
+    _failIfAsked();
+    final next = Goal(
+      goalType: goalType,
+      isCurrent: true,
+      createdAt: DateTime.utc(2026, 12, 21, 10),
+      targetWeightKg: targetWeightKg,
+      targetDate: targetDate,
+    );
+    goal = next;
+    final earlier = [
+      for (final old in storedGoals)
+        Goal(
+          goalType: old.goalType,
+          isCurrent: false,
+          createdAt: old.createdAt,
+          targetWeightKg: old.targetWeightKg,
+          targetDate: old.targetDate,
+        ),
+    ];
+    storedGoals
+      ..clear()
+      ..add(next)
+      ..addAll(earlier);
+    return next;
+  }
+}
