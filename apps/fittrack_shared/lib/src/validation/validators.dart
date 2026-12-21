@@ -35,6 +35,10 @@ abstract final class Validators {
   static const reasonRequiredMessage = 'Razlog je obavezan.';
   static const reasonTooLongMessage =
       'Razlog može imati najviše $reasonMaxLength znakova.';
+  static const chatMessageMaxLength = 2000;
+  static const chatMessageRequiredMessage = 'Poruka ne smije biti prazna.';
+  static const chatMessageTooLongMessage =
+      'Poruka može imati najviše $chatMessageMaxLength znakova.';
   static const referenceNameMaxLength = 100;
   static const referenceNameRequiredMessage = 'Naziv je obavezan.';
   static const referenceNameTooLongMessage =
@@ -122,6 +126,17 @@ abstract final class Validators {
     }
     return text.length > rejectionReasonMaxLength
         ? rejectionReasonTooLongMessage
+        : null;
+  }
+
+  /// A chat message, checked the way it is sent: trimmed.
+  static String? chatMessage(String? value) {
+    final text = value?.trim() ?? '';
+    if (text.isEmpty) {
+      return chatMessageRequiredMessage;
+    }
+    return text.length > chatMessageMaxLength
+        ? chatMessageTooLongMessage
         : null;
   }
 

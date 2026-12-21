@@ -66,6 +66,26 @@ void main() {
       }
     });
 
+    test('a new message opens the chat for a trainer and a client', () {
+      for (final role in [AppRoles.trainer, AppRoles.client]) {
+        expect(
+          NotificationDestinations.resolve(
+            notification(NotificationTypes.newMessage),
+            role,
+          ),
+          const NotificationDestination(NotificationScreen.chat, 7),
+          reason: role,
+        );
+      }
+      expect(
+        NotificationDestinations.resolve(
+          notification(NotificationTypes.newMessage),
+          AppRoles.admin,
+        ),
+        isNull,
+      );
+    });
+
     test('a notification stored without a target opens the screen only', () {
       expect(
         NotificationDestinations.resolve(

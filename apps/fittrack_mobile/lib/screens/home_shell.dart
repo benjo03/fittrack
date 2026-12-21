@@ -3,10 +3,13 @@ import 'dart:async';
 import 'package:fittrack_shared/fittrack_shared.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../widgets/chat_icon_button.dart';
 import 'account_screen.dart';
+import 'chat_page.dart';
 import 'client_home_screen.dart';
 import 'client_plan_details_page.dart';
 import 'client_plan_list_screen.dart';
+import 'conversation_list_page.dart';
 import 'my_plans_screen.dart';
 import 'plan_catalog_screen.dart';
 import 'trainer_home_screen.dart';
@@ -58,6 +61,15 @@ class _HomeShellState extends State<HomeShell> {
       token: () => widget.client.token,
     ),
   );
+  late final _chatService = ChatService(widget.client);
+  late final _chatLink = SignalRChatLink(
+    baseUrl: widget.client.baseUrl,
+    token: () => widget.client.token,
+  );
+  late final _chat = ChatCenter(
+    service: _chatService,
+    notifications: _notifications,
+  );
   late final _splitTypes = ReferenceDataService(
     widget.client,
     ReferenceDataService.splitTypesPath,
@@ -72,11 +84,14 @@ class _HomeShellState extends State<HomeShell> {
     super.initState();
     _clientPlans.changed.addListener(_onPurchaseChanged);
     unawaited(_notifications.start());
+    unawaited(_chat.start());
   }
 
   @override
   void dispose() {
     _clientPlans.changed.removeListener(_onPurchaseChanged);
+    _chat.dispose();
+    unawaited(_chatLink.stop());
     _notifications.dispose();
     super.dispose();
   }
@@ -107,11 +122,16 @@ class _HomeShellState extends State<HomeShell> {
       return;
     }
 
+    if (destination.screen == NotificationScreen.chat) {
+      await _openChat(context, role, destination.targetId);
+      return;
+    }
+
     final tab = switch (destination.screen) {
       NotificationScreen.trainerHome => _Tab.home,
       NotificationScreen.trainerRequest => _Tab.requests,
       NotificationScreen.clientPlan => _Tab.myPlans,
-      NotificationScreen.adminVerification => null,
+      NotificationScreen.chat || NotificationScreen.adminVerification => null,
     };
     final index = tab == null ? -1 : _tabsFor(role).indexOf(tab);
     if (index < 0) {
@@ -146,18 +166,66 @@ class _HomeShellState extends State<HomeShell> {
         ),
       );
     } on ApiException catch (error) {
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(
-              NotificationDestinations.isMissingTarget(error)
-                  ? NotificationDestinations.missingTargetMessage
-                  : error.message,
+      _showTargetError(messenger, error);
+    }
+  }
+
+  // A conversation that is gone or not the user's gives a message and the
+  // notification list stays.
+  Future<void> _openChat(BuildContext context, String role, int? id) async {
+    final navigator = Navigator.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    if (id == null) {
+      unawaited(navigator.push(_conversationList(role)));
+      return;
+    }
+
+    try {
+      final conversation = await _chatService.conversation(id);
+      if (!mounted) {
+        return;
+      }
+      unawaited(
+        navigator.push(
+          MaterialPageRoute<void>(
+            builder: (_) => ChatPage(
+              conversation: conversation,
+              role: role,
+              service: _chatService,
+              link: _chatLink,
+              chatCenter: _chat,
+              notifications: _notifications,
             ),
           ),
-        );
+        ),
+      );
+    } on ApiException catch (error) {
+      _showTargetError(messenger, error);
     }
+  }
+
+  Route<void> _conversationList(String role) => MaterialPageRoute<void>(
+    builder: (_) => ConversationListPage(
+      role: role,
+      service: _chatService,
+      link: _chatLink,
+      chatCenter: _chat,
+      notifications: _notifications,
+    ),
+  );
+
+  void _showTargetError(ScaffoldMessengerState messenger, ApiException error) {
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            NotificationDestinations.isMissingTarget(error)
+                ? NotificationDestinations.missingTargetMessage
+                : error.message,
+          ),
+        ),
+      );
   }
 
   @override
@@ -175,6 +243,11 @@ class _HomeShellState extends State<HomeShell> {
       appBar: PageAppBar(
         title: _titles[tab]!,
         actions: [
+          ChatIconButton(
+            center: _chat,
+            onPressed: () =>
+                Navigator.of(context).push(_conversationList(user.role)),
+          ),
           NotificationBell(
             center: _notifications,
             onPressed: () => Navigator.of(context).push(

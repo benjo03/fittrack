@@ -13,6 +13,9 @@ enum NotificationScreen {
   /// Client: the plan in "Moji planovi".
   clientPlan,
 
+  /// Trainer and client: the chat of a plan.
+  chat,
+
   /// Trainer: the home screen, which shows the verification status.
   trainerHome,
 }
@@ -56,6 +59,11 @@ abstract final class NotificationDestinations {
         NotificationTypes.planCancelled,
         AppRoles.trainer,
       ) => NotificationDestination(NotificationScreen.trainerRequest, target),
+      (NotificationTypes.newMessage, AppRoles.trainer) ||
+      (
+        NotificationTypes.newMessage,
+        AppRoles.client,
+      ) => NotificationDestination(NotificationScreen.chat, target),
       (NotificationTypes.trainerVerificationResult, AppRoles.trainer) =>
         const NotificationDestination(NotificationScreen.trainerHome),
       (NotificationTypes.paymentCompleted, AppRoles.client) ||
