@@ -52,6 +52,14 @@ Status: `todo`, `in progress`, `done`, `cut`. A step is `done` only after build,
 | 10.3 | Clean-machine test (AVD and Windows) | M | todo | | |
 | 10.4 | Release (build ZIP, .env ZIP, immutable draft release, prijava) | M | todo | | |
 
+## Candidate additions (not planned, not in the totals)
+
+Listed in MASTER_PLAN section 3. They have no rows above, add no days and do not move the cut line.
+
+- Candidate 5.4 Swap exercise in a workout (about 1 day, optional): above or below the cut line is decided when the submission deadline is known.
+- PR badges: part of 9.4, no separate item.
+- XP and levels (about 1 to 1.5 days): only after everything else planned is done and only if time remains; depends on 9.4.
+
 ## Open questions
 
 | Plan item | Question | Answer | Date |

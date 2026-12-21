@@ -432,8 +432,8 @@ Includes the base of should-have 1 (StartedAt/EndedAt, statuses, one active work
 - Verify: query log shows one query.
 
 **9.4 Personal record detection** (0.5 day)
-- Backend: on finish, detect new records (heaviest weight, most reps at a weight, single side for unilateral, normal sets only) in one query; notification "Novi lični rekord".
-- Mobile: PR badge on the set and in workout summary.
+- Backend: on finish, detect new records (heaviest weight, most reps at a weight, single side for unilateral, normal sets only), and a volume record (reps x weight of a single set) in one query; notification "Novi lični rekord".
+- Mobile: PR badge on the set and in workout summary. A trophy icon marks the set and the finish screen, separately for a weight record and a volume record.
 - Checklist: K, D
 - Verify: unit tests; manual.
 
@@ -526,6 +526,15 @@ Parallel lanes in practice:
 > Never cut anything in Phases 1 to 8 or Phase 10.
 
 Optional PayPal step (P.1, 1 day: `PayPalPaymentService` with Orders API sandbox, deep-link return, refund) is placed after 9.5 if the professor says Stripe is enough. If he requires PayPal, P.1 moves directly after 3.5 and pushes the cut line up by one day (cut 9.1 too).
+
+### Candidate additions (not planned, not in the totals)
+
+These are ideas only. They are not steps, they add no days to the table in section 5, and the cut line does not move.
+
+- **Candidate 5.4 Swap exercise in a workout** (about 1 day, optional). During an active workout the client can replace an exercise; the swap keeps the position and is one atomic server call. When finishing a workout that was started from one of the client's own plans (Vlastiti), ask whether to update the routine with the swapped exercises. Never for bought plans: a bought plan is the trainer's programming, so the trainer sees what was actually used (7.1) and decides. Whether it sits above or below the cut line is decided when the submission deadline is known.
+- **PR badges** are part of 9.4 (a trophy on a set and on the finish screen, for a weight record and for a volume record). Nothing extra to plan.
+- **XP and levels** (about 1 to 1.5 days). Only after everything else planned is done and only if time remains. XP stored per user and awarded inside the workout-finish transaction, a level formula, and a card on the profile or home screen. Depends on 9.4.
+
 
 ## 6. Open questions and risks to settle before step 1.1
 
