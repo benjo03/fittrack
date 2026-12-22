@@ -7,6 +7,7 @@ import 'package:fittrack_shared/fittrack_shared.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'progress_fakes.dart';
 import 'workout_fakes.dart';
 
 NewsListItem listItem(int id, String title) => NewsListItem(
@@ -103,6 +104,7 @@ Future<void> pumpHome(WidgetTester tester, NewsService service) async {
           muscleGroups: FakeOptions(),
           equipmentTypes: FakeOptions(),
           health: FakeHealthService(),
+          progress: FakeProgressService(),
           recommendations: FakeRecommendationService(),
           onEditProfile: () async {},
         ),

@@ -24,4 +24,5 @@ public static class ApiRoutes
     public const string HealthLogs = "/health-logs";
     public const string Goals = "/goals";
     public const string Recommendations = "/recommendations";
+    public const string Progress = "/progress";
 }

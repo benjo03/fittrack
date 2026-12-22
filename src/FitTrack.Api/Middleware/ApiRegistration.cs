@@ -10,6 +10,7 @@ using FitTrack.Api.Services.News;
 using FitTrack.Api.Services.Chat;
 using FitTrack.Api.Services.Notifications;
 using FitTrack.Api.Services.Payments;
+using FitTrack.Api.Services.Progress;
 using FitTrack.Api.Services.Plans;
 using FitTrack.Api.Services.Recommender;
 using FitTrack.Api.Services.ReferenceData;
@@ -52,6 +53,7 @@ public static class ApiRegistration
         services.AddFitTrackChat();
         services.AddFitTrackNews();
         services.AddFitTrackWorkouts();
+        services.AddFitTrackProgress();
         services.AddFitTrackHealth();
         services.AddSignalR()
             .AddJsonProtocol(options =>

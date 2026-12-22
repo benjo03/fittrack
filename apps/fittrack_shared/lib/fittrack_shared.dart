@@ -50,6 +50,8 @@ export 'src/plans/plan_limits.dart';
 export 'src/plans/plan_service.dart';
 export 'src/plans/plan_store.dart';
 export 'src/plans/set_types.dart';
+export 'src/progress/progress.dart';
+export 'src/progress/progress_service.dart';
 export 'src/recommendation/recommendation.dart';
 export 'src/recommendation/recommendation_service.dart';
 export 'src/reference_data/reference_data_service.dart';

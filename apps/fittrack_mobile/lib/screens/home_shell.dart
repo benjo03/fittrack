@@ -59,6 +59,7 @@ class _HomeShellState extends State<HomeShell> {
   late final _profile = ProfileService(widget.client);
   late final _health = HealthService(widget.client);
   late final _recommendations = RecommendationService(widget.client);
+  late final _progress = ProgressService(widget.client);
   late final _workouts = WorkoutService(widget.client);
   late final _notifications = NotificationCenter(
     service: NotificationService(widget.client),
@@ -303,6 +304,7 @@ class _HomeShellState extends State<HomeShell> {
           muscleGroups: _muscleGroups,
           equipmentTypes: _equipmentTypes,
           health: _health,
+          progress: _progress,
           recommendations: _recommendations,
           onEditProfile: _editProfile,
         ),

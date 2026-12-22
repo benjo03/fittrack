@@ -24,6 +24,7 @@ public sealed class DatabaseSeeder(
             await PlanSeeder.SeedAsync(context, cancellationToken);
             await NewsSeeder.SeedAsync(context, cancellationToken);
             await HealthLogSeeder.SeedAsync(context, cancellationToken);
+            await WorkoutHistorySeeder.SeedAsync(context, cancellationToken);
             await transaction.CommitAsync(cancellationToken);
         }
 

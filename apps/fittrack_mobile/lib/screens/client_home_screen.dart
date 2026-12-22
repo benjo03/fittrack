@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../widgets/health_card.dart';
 import '../widgets/latest_news_section.dart';
+import '../widgets/progress_card.dart';
 import '../widgets/recommendation_card.dart';
 import '../widgets/workout_card.dart';
 
@@ -18,6 +19,7 @@ class ClientHomeScreen extends StatefulWidget {
     required this.muscleGroups,
     required this.equipmentTypes,
     required this.health,
+    required this.progress,
     required this.recommendations,
     required this.onEditProfile,
   });
@@ -31,6 +33,7 @@ class ClientHomeScreen extends StatefulWidget {
   final ReferenceDataService muscleGroups;
   final ReferenceDataService equipmentTypes;
   final HealthService health;
+  final ProgressService progress;
   final RecommendationService recommendations;
   final Future<void> Function() onEditProfile;
 
@@ -79,6 +82,8 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
           service: widget.recommendations,
           onEditProfile: widget.onEditProfile,
         ),
+        const SizedBox(height: 24),
+        ProgressCard(service: widget.progress, exercises: widget.exercises),
         const SizedBox(height: 24),
         LatestNewsSection(service: widget.news),
       ],
