@@ -20,6 +20,7 @@
 
   <ItemGroup>
     <None Update="SeedData\Images\**\*.png" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Update="SeedData\Recommender\training-data.csv" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
   <PropertyGroup>

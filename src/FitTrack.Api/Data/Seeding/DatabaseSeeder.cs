@@ -23,6 +23,7 @@ public sealed class DatabaseSeeder(
             await UserSeeder.SeedAsync(context, passwordService, cancellationToken);
             await PlanSeeder.SeedAsync(context, cancellationToken);
             await NewsSeeder.SeedAsync(context, cancellationToken);
+            await HealthLogSeeder.SeedAsync(context, cancellationToken);
             await transaction.CommitAsync(cancellationToken);
         }
 

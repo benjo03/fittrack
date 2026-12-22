@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:fittrack_mobile/screens/client_home_screen.dart';
+import 'package:fittrack_mobile/widgets/latest_news_section.dart';
 import 'package:fittrack_mobile/screens/news_list_page.dart';
 import 'package:fittrack_shared/fittrack_shared.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -102,6 +103,8 @@ Future<void> pumpHome(WidgetTester tester, NewsService service) async {
           muscleGroups: FakeOptions(),
           equipmentTypes: FakeOptions(),
           health: FakeHealthService(),
+          recommendations: FakeRecommendationService(),
+          onEditProfile: () async {},
         ),
       ),
     ),
@@ -188,6 +191,10 @@ void main() {
   testWidgets('an empty list and a server error are said in words', (
     tester,
   ) async {
+    final newsRefresh = find.descendant(
+      of: find.byType(LatestNewsSection),
+      matching: find.byIcon(Icons.refresh),
+    );
     final service = FakeNewsService([]);
     await pumpHome(tester, service);
     expect(find.text('Još nema vijesti.'), findsOneWidget);
@@ -196,12 +203,12 @@ void main() {
     service
       ..items = [listItem(1, 'Vijest 1')]
       ..failure = const ApiException('Vijesti trenutno nisu dostupne.');
-    await tester.tap(find.byIcon(Icons.refresh));
+    await tester.tap(newsRefresh);
     await tester.pumpAndSettle();
     expect(find.text('Vijesti trenutno nisu dostupne.'), findsOneWidget);
 
     service.failure = null;
-    await tester.tap(find.byIcon(Icons.refresh));
+    await tester.tap(newsRefresh);
     await tester.pumpAndSettle();
     expect(find.text('Vijest 1'), findsOneWidget);
   });

@@ -15,6 +15,7 @@ public static class OptionsRegistration
         AddValidated<CorsOptions>(services, configuration);
         AddValidated<UploadOptions>(services, configuration);
         AddValidated<BusinessRulesOptions>(services, configuration);
+        AddValidated<RecommenderOptions>(services, configuration);
         return services;
     }
 

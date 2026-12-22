@@ -12,8 +12,8 @@ WORKDIR /app
 # Microsoft.Data.SqlClient does not run in the globalization-invariant mode that Alpine images enable by default.
 RUN apk add --no-cache icu-libs icu-data-full
 ENV DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=false
-# Pre-create the uploads folder owned by the non-root user so a fresh named volume inherits that ownership.
-RUN mkdir -p /app/uploads && chown app:app /app/uploads
+# Pre-create the uploads and models folders owned by the non-root user so fresh named volumes inherit that ownership.
+RUN mkdir -p /app/uploads /app/models && chown app:app /app/uploads /app/models
 COPY --from=build --chown=app:app /app/publish .
 USER app
 ENTRYPOINT ["dotnet", "FitTrack.Api.dll"]

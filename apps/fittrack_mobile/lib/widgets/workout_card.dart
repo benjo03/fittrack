@@ -20,6 +20,7 @@ class WorkoutCard extends StatefulWidget {
     required this.exercises,
     required this.muscleGroups,
     required this.equipmentTypes,
+    this.onReturned,
   });
 
   final WorkoutService service;
@@ -28,6 +29,9 @@ class WorkoutCard extends StatefulWidget {
   final ExerciseService exercises;
   final ReferenceDataService muscleGroups;
   final ReferenceDataService equipmentTypes;
+
+  /// Called after a screen opened from this card was closed.
+  final VoidCallback? onReturned;
 
   @override
   State<WorkoutCard> createState() => _WorkoutCardState();
@@ -81,14 +85,17 @@ class _WorkoutCardState extends State<WorkoutCard> {
     }
   }
 
-  Future<void> _openHistory() => Navigator.of(context).push<void>(
-    MaterialPageRoute(
-      builder: (_) => WorkoutHistoryPage(
-        service: widget.service,
-        exercises: widget.exercises,
+  Future<void> _openHistory() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => WorkoutHistoryPage(
+          service: widget.service,
+          exercises: widget.exercises,
+        ),
       ),
-    ),
-  );
+    );
+    widget.onReturned?.call();
+  }
 
   /// Shows the workout page; what it answers with (finished or discarded) is
   /// shown here, and the card reads the server again.
@@ -111,6 +118,7 @@ class _WorkoutCardState extends State<WorkoutCard> {
         ..showSnackBar(SnackBar(content: Text(message)));
     }
     if (mounted) {
+      widget.onReturned?.call();
       await _load();
     }
   }

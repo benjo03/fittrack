@@ -84,6 +84,7 @@ internal sealed class TestApp : IAsyncDisposable
             .ConfigureWarnings(warnings => warnings.Ignore(InMemoryEventId.TransactionIgnoredWarning)));
         builder.Services.AddFitTrackApi(builder.Environment);
         builder.Services.AddHealthChecks();
+        SharedRecommenderModel.Use(builder.Services);
         configureServices?.Invoke(builder.Services);
 
         var app = builder.Build();

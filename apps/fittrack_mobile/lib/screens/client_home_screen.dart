@@ -3,9 +3,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../widgets/health_card.dart';
 import '../widgets/latest_news_section.dart';
+import '../widgets/recommendation_card.dart';
 import '../widgets/workout_card.dart';
 
-class ClientHomeScreen extends StatelessWidget {
+class ClientHomeScreen extends StatefulWidget {
   const ClientHomeScreen({
     super.key,
     required this.user,
@@ -17,6 +18,8 @@ class ClientHomeScreen extends StatelessWidget {
     required this.muscleGroups,
     required this.equipmentTypes,
     required this.health,
+    required this.recommendations,
+    required this.onEditProfile,
   });
 
   final User user;
@@ -28,6 +31,22 @@ class ClientHomeScreen extends StatelessWidget {
   final ReferenceDataService muscleGroups;
   final ReferenceDataService equipmentTypes;
   final HealthService health;
+  final RecommendationService recommendations;
+  final Future<void> Function() onEditProfile;
+
+  @override
+  State<ClientHomeScreen> createState() => _ClientHomeScreenState();
+}
+
+class _ClientHomeScreenState extends State<ClientHomeScreen> {
+  // A new key makes the recommendation card read the server again.
+  int _recommendationVersion = 0;
+
+  void _refreshRecommendation() {
+    if (mounted) {
+      setState(() => _recommendationVersion++);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -37,24 +56,31 @@ class ClientHomeScreen extends StatelessWidget {
       padding: const EdgeInsets.all(24),
       children: [
         Text(
-          'Zdravo, ${user.firstName}!',
+          'Zdravo, ${widget.user.firstName}!',
           style: theme.textTheme.headlineSmall,
         ),
         const SizedBox(height: 8),
         const Text('Prijavljeni ste kao klijent.'),
         const SizedBox(height: 24),
         WorkoutCard(
-          service: workouts,
-          clientPlans: clientPlans,
-          personalPlans: personalPlans,
-          exercises: exercises,
-          muscleGroups: muscleGroups,
-          equipmentTypes: equipmentTypes,
+          service: widget.workouts,
+          clientPlans: widget.clientPlans,
+          personalPlans: widget.personalPlans,
+          exercises: widget.exercises,
+          muscleGroups: widget.muscleGroups,
+          equipmentTypes: widget.equipmentTypes,
+          onReturned: _refreshRecommendation,
         ),
         const SizedBox(height: 24),
-        HealthCard(service: health),
+        HealthCard(service: widget.health, onReturned: _refreshRecommendation),
         const SizedBox(height: 24),
-        LatestNewsSection(service: news),
+        RecommendationCard(
+          key: ValueKey(_recommendationVersion),
+          service: widget.recommendations,
+          onEditProfile: widget.onEditProfile,
+        ),
+        const SizedBox(height: 24),
+        LatestNewsSection(service: widget.news),
       ],
     );
   }

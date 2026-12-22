@@ -1,6 +1,7 @@
 using FitTrack.Api.Constants;
 using FitTrack.Api.Dtos.Common;
 using FitTrack.Api.Dtos.Health;
+using FitTrack.Api.Filters;
 using FitTrack.Api.Services.Health;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -25,6 +26,7 @@ public sealed class GoalsController(IGoalService service) : ControllerBase
         await service.HistoryAsync(paging, cancellationToken);
 
     [HttpPut("current")]
+    [ServiceFilter(typeof(RefreshRecommendationFilter))]
     public async Task<ActionResult<GoalResponse>> SetCurrent(SetGoalRequest request, CancellationToken cancellationToken) =>
         await service.SetCurrentAsync(request, cancellationToken);
 }

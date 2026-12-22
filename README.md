@@ -20,7 +20,8 @@ FitTrack spaja logiranje treninga, praćenje težine i kalorija s objašnjivom p
 | `apps/fittrack_mobile` | Flutter mobilna aplikacija (trener, klijent) |
 | `apps/fittrack_shared` | Zajednički Flutter kod (API klijent, modeli, autentifikacija) |
 | `docs/` | Plan, napredak i pravila predmeta |
-| `recommender-dokumentacija.md` | Opis sistema preporuke (TODO) |
+| `recommender-dokumentacija.md` | Opis sistema preporuke |
+| `scripts/` | Generator sintetičkog skupa podataka za preporuku |
 
 ## Preduslovi
 
@@ -142,7 +143,7 @@ TODO: opisati opcionalni Stripe webhook i PayPal sandbox, ako bude implementiran
 
 Opis algoritma preporuke kalorija nalazi se u fajlu [recommender-dokumentacija.md](recommender-dokumentacija.md).
 
-TODO: fajl se kreira u koraku implementacije preporuke.
+Model se trenira pri prvom pokretanju API-ja i čuva u Docker volumeu `models`. Postavke `RECOMMENDER_MODEL_DIR` i `RECOMMENDER_TRAINING_DATA_PATH` nalaze se u `.env` (primjer u `.env.example`). Seed dodaje 34 dana unosa za korisnika `client`, pa se za njega odmah koristi model.
 
 ## Funkcionalnosti
 

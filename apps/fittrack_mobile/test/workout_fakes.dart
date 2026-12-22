@@ -588,3 +588,23 @@ class FakeHealthService extends HealthService {
     return next;
   }
 }
+
+class FakeRecommendationService extends RecommendationService {
+  FakeRecommendationService({
+    this.result = const Recommendation(status: RecommendationStatuses.noWeight),
+  }) : super(workoutClient);
+
+  Recommendation result;
+  ApiException? failure;
+  int calls = 0;
+
+  @override
+  Future<Recommendation> current() async {
+    calls++;
+    final error = failure;
+    if (error != null) {
+      throw error;
+    }
+    return result;
+  }
+}

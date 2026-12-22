@@ -12,12 +12,4 @@ public sealed class BusinessRulesOptions
     [ConfigurationKeyName("WORKOUT_FORGOTTEN_THRESHOLD_MINUTES")]
     [Range(1, int.MaxValue)]
     public int WorkoutForgottenThresholdMinutes { get; set; }
-
-    [ConfigurationKeyName("RECOMMENDER_PHASE2_MIN_DAYS")]
-    [Range(1, int.MaxValue)]
-    public int RecommenderPhase2MinDays { get; set; }
-
-    [ConfigurationKeyName("RECOMMENDER_WINDOW_DAYS")]
-    [Range(1, int.MaxValue)]
-    public int RecommenderWindowDays { get; set; }
 }

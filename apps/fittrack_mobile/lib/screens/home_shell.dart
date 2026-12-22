@@ -12,6 +12,7 @@ import 'client_plan_list_screen.dart';
 import 'conversation_list_page.dart';
 import 'my_plans_screen.dart';
 import 'plan_catalog_screen.dart';
+import 'profile_edit_page.dart';
 import 'trainer_home_screen.dart';
 import 'trainer_plans_screen.dart';
 
@@ -57,6 +58,7 @@ class _HomeShellState extends State<HomeShell> {
   late final _news = NewsService(widget.client);
   late final _profile = ProfileService(widget.client);
   late final _health = HealthService(widget.client);
+  late final _recommendations = RecommendationService(widget.client);
   late final _workouts = WorkoutService(widget.client);
   late final _notifications = NotificationCenter(
     service: NotificationService(widget.client),
@@ -212,6 +214,23 @@ class _HomeShellState extends State<HomeShell> {
     }
   }
 
+  // The user is read when the form opens, so it starts from the saved data.
+  Future<void> _editProfile() async {
+    final user = widget.session.user;
+    if (user == null) {
+      return;
+    }
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => ProfileEditPage(
+          session: widget.session,
+          user: user,
+          profile: _profile,
+        ),
+      ),
+    );
+  }
+
   Route<void> _conversationList(String role) => MaterialPageRoute<void>(
     builder: (_) => ConversationListPage(
       role: role,
@@ -284,6 +303,8 @@ class _HomeShellState extends State<HomeShell> {
           muscleGroups: _muscleGroups,
           equipmentTypes: _equipmentTypes,
           health: _health,
+          recommendations: _recommendations,
+          onEditProfile: _editProfile,
         ),
         (_Tab.plans, _) => TrainerPlansScreen(
           session: widget.session,

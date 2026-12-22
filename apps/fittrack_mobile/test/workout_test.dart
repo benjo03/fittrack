@@ -698,6 +698,8 @@ void main() {
               muscleGroups: FakeOptions(),
               equipmentTypes: FakeOptions(),
               health: FakeHealthService(),
+              recommendations: FakeRecommendationService(),
+              onEditProfile: () async {},
             ),
           ),
         ),

@@ -10,9 +10,12 @@ import 'load_error_view.dart';
 /// the way into the health log. It reads the server again after the log was
 /// open.
 class HealthCard extends StatefulWidget {
-  const HealthCard({super.key, required this.service});
+  const HealthCard({super.key, required this.service, this.onReturned});
 
   final HealthService service;
+
+  /// Called after the health log was closed.
+  final VoidCallback? onReturned;
 
   @override
   State<HealthCard> createState() => _HealthCardState();
@@ -63,6 +66,7 @@ class _HealthCardState extends State<HealthCard> {
       MaterialPageRoute(builder: (_) => HealthLogPage(service: widget.service)),
     );
     if (mounted) {
+      widget.onReturned?.call();
       await _load();
     }
   }

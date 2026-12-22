@@ -22,7 +22,7 @@ public class ApiOptionsTests
         Assert.Equal("issuer", provider.GetRequiredService<IOptions<JwtOptions>>().Value.Issuer);
         Assert.Equal(5672, provider.GetRequiredService<IOptions<RabbitMqOptions>>().Value.Port);
         Assert.Equal("/app/uploads", provider.GetRequiredService<IOptions<UploadOptions>>().Value.Path);
-        Assert.Equal(30, provider.GetRequiredService<IOptions<BusinessRulesOptions>>().Value.RecommenderWindowDays);
+        Assert.Equal(30, provider.GetRequiredService<IOptions<RecommenderOptions>>().Value.WindowDays);
     }
 
     [Fact]

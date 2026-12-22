@@ -37,5 +37,7 @@ internal static class TestConfiguration
         ["WORKOUT_FORGOTTEN_THRESHOLD_MINUTES"] = "180",
         ["RECOMMENDER_PHASE2_MIN_DAYS"] = "14",
         ["RECOMMENDER_WINDOW_DAYS"] = "30",
+        ["RECOMMENDER_MODEL_DIR"] = Path.Combine(Path.GetTempPath(), "fittrack-test-models"),
+        ["RECOMMENDER_TRAINING_DATA_PATH"] = "SeedData/Recommender/training-data.csv",
     };
 }
