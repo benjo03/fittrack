@@ -1,7 +1,7 @@
 # FitTrack: Progress
 
 Claude updates this file at the end of every step, in the same commit as the step.
-Status: `todo`, `in progress`, `done`, `cut`. A step is `done` only after build, tests, verification and the `/review-step` checklist report all pass.
+Status: `todo`, `in progress`, `done`, `cut`, `absorbed` (the work is part of other steps). A step is `done` only after build, tests, verification and the `/review-step` checklist report all pass.
 
 | Step | Goal | Checklist | Status | Commit | Notes |
 |---|---|---|---|---|---|
@@ -46,10 +46,10 @@ Status: `todo`, `in progress`, `done`, `cut`. A step is `done` only after build,
 | 9.2 | Unilateral sets | C, F | todo | | |
 | 9.3 | Previous performance | D | todo | | |
 | 9.4 | Personal record detection | K, D | todo | | |
-| 9.5 | Warm-up set marker | D, F | todo | | |
+| 9.5 | Warm-up set marker | D, F | absorbed | | Absorbed into 5.3, 6.3 and 9.3; no days of its own |
 | P.1 | PayPal (optional, only if needed) | J | todo | | Depends on professor's answer |
 | 10.1 | Full checklist pass | A-M | todo | | The mobile launcher icon is still the default Flutter logo (check the desktop icon too); replace it in Phase 10 |
-| 10.2 | Documentation and seed review | C, M | todo | | README must tell the reader to register with a real e-mail to try password reset, because seeded accounts use `@example.com` |
+| 10.2 | Documentation and seed review | C, M | todo | | README must tell the reader to register with a real e-mail to try password reset, because seeded accounts use `@example.com`. README also needs a line about the seeded demo workouts (6.3) |
 | 10.3 | Clean-machine test (AVD and Windows) | M | todo | | |
 | 10.4 | Release (build ZIP, .env ZIP, immutable draft release, prijava) | M | todo | | |
 

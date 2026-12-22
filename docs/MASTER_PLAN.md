@@ -442,23 +442,24 @@ Includes the base of should-have 1 (StartedAt/EndedAt, statuses, one active work
 - Checklist: C (constraint), F
 - Verify: tests for validation and volume; manual.
 
-**9.3 Previous performance** (0.5 day)
-- Backend: for all exercises in the active workout, one query for the last Completed workout's normal sets.
+**9.3 Previous performance** (1 day)
+- Backend: for all exercises in the active workout, one query for the last Completed workout's normal sets. Warm-up sets (`SetType.WarmUp`, exists since 5.3) are ignored when looking for the normal sets; the same query also returns them for the warm-up hints. `WorkoutHistorySeeder` (from 6.3) also seeds a few warm-up sets so they can be seen in the demo.
 - Mobile: "Prošli put" next to each set.
+- Pre-filled hints: when a set row is added for an exercise the client has done before, weight and reps from the matching set of the last session are shown as translucent hint values. Set N gets the previous set N; extra sets get the last previous set; warm-up sets match warm-up sets by `SetType`; bodyweight exercises show no weight; unilateral handling as in 9.2. Marking the set as done accepts the hint and turns it into normal text; typing replaces it. Nothing is pre-filled the first time an exercise is done.
+- Weight sanity check: when a set is saved with a weight far above or below the average of the same exercise in the last 3 sessions (threshold as a named constant, about 50%), ask "Jesi li siguran da je ovo ispravna težina?" with "Potvrdi" and "Ispravi". It never blocks, needs at least 2 previous sessions, and skips bodyweight exercises and the first time.
 - Checklist: D (no N+1)
 - Verify: query log shows one query.
 
 **9.4 Personal record detection** (0.5 day)
-- Backend: on finish, detect new records (heaviest weight, most reps at a weight, single side for unilateral, normal sets only), and a volume record (reps x weight of a single set) in one query; notification "Novi lični rekord".
-- Mobile: PR badge on the set and in workout summary. A trophy icon marks the set and the finish screen, separately for a weight record and a volume record.
+- Records: the same three definitions as `RecordCalculator` (6.3): heaviest weight, most reps in a single set, best single-set volume (weight x reps). Single side for unilateral (depends on 9.2), normal (non-warm-up) sets only.
+- Backend: records are detected when a set is completed (the existing set save request returns the record flags). The first time an exercise is done gives no record. On finish, the records of the workout are recomputed from the completed sets (so a later edit never leaves a stale trophy), and the notification "Novi lični rekord" is sent from the same result.
+- Mobile: a trophy appears on the set as soon as the client marks it done, saying which record it is: new heaviest weight, new most reps or new best volume (the same weight with more reps is a volume record). The finish screen lists the records of the workout.
 - Checklist: K, D
 - Verify: unit tests; manual.
 
-**9.5 Warm-up set marker** (0.5 day)
-- Backend: SetType filter applied to volume, records, previous performance; seed some warm-up sets.
-- Mobile: set type selector, warm-up shown as "W".
-- Checklist: D, F
-- Verify: volume and records ignore warm-up sets in tests.
+**9.5 Warm-up set marker** (absorbed into 5.3, 6.3 and 9.3; no days of its own)
+- Already built: the set type selector ("Zagrijavanje" switch), the "W" row, and the exclusion of warm-up sets from volume (5.3) and records (6.3).
+- Moved to 9.3: warm-up sets ignored by previous performance, and seeded warm-up sets.
 
 ### Phase 10: Sylabus review and release (5 to 7 days)
 
@@ -510,7 +511,7 @@ Includes the base of should-have 1 (StartedAt/EndedAt, statuses, one active work
 | 7.2 | 3.5 | 6.x, 8.x |
 | 8.1 | 3.5 | any mobile step |
 | 8.2 | 8.1, 5.3, 6.1 | any mobile step |
-| 9.1 to 9.5 | 5.3 and their numbered predecessor | 9.3 can run with 9.2 |
+| 9.1 to 9.4 | 5.3 and their numbered predecessor | 9.3 can run with 9.2 |
 
 Parallel lanes in practice:
 - Recommended: one Claude Code session at a time. The "parallel with" column shows what does not block what; it is not an instruction to run sessions side by side.
@@ -539,23 +540,23 @@ Parallel lanes in practice:
 > **Step 3.6 is a voluntary extra.** The syllabus does not require client-made plans. It was moved into Phase 3 (before 5.1) so that the workout start rule and the plan list in 5.1 and 5.2 are written once; its cost is 1.25 days because the start-from-own-plan work (about 0.25 day) is already counted inside 5.1 and 5.2. If the overrun becomes a problem, **3.6 is the first thing dropped from Phases 1 to 8**: 5.1 then starts only from empty or from a Confirmed ClientPlan, "Moji planovi" has no "Vlastiti" tab, and the overrun goes back to 4.25 days. Step 4.1a is not required by the syllabus either: without it the overrun is 0.5 day smaller, and 4.2 would open the chat from a notification without a shared link logic. **Step 5.4 is a voluntary extra too** (1 day): it is dropped together with 3.6 and 4.1a, 5.2 stays as built, and the overrun is 1 day smaller; without 3.6, 4.1a and 5.4 together it is 2.75 days. Everything else in Phases 1 to 8 stays; the whole should-have block (Phase 9) is already beyond the cut line. If 3.6 is dropped after it was built, remove its migration columns in Phase 10 so no field lacks a function.
 
 > **CUT LINE (strict 28 days): between Phase 8 and Phase 9.**
-> Cut from the bottom, in this order: 9.5 warm-up marker, 9.4 PR detection, 9.3 previous performance, 9.2 unilateral sets, 9.1 forgotten-workout adjustment.
-> Every half day saved before Phase 9 moves the line down by one step (9.1 first). The database already contains all should-have columns, so cutting a step only leaves unused defaults: when a step is cut, remove its unused columns in Phase 10 so no table field lacks a function.
+> Cut from the bottom, in this order: 9.4 PR detection, 9.3 previous performance, 9.2 unilateral sets, 9.1 forgotten-workout adjustment.
+> Time saved before Phase 9 moves the line down step by step: 9.1 first (0.5 day), then 9.2 (1 day), 9.3 (1 day) and 9.4 (0.5 day). The database already contains all should-have columns, so cutting a step only leaves unused defaults: when a step is cut, remove its unused columns in Phase 10 so no table field lacks a function.
 > Never cut anything in Phases 1 to 8 or Phase 10.
 
-Optional PayPal step (P.1, 1 day: `PayPalPaymentService` with Orders API sandbox, deep-link return, refund) is placed after 9.5 if the professor says Stripe is enough. If he requires PayPal, P.1 moves directly after 3.5 and pushes the cut line up by one day (cut 9.1 too).
+Optional PayPal step (P.1, 1 day: `PayPalPaymentService` with Orders API sandbox, deep-link return, refund) is placed after 9.4 if the professor says Stripe is enough. If he requires PayPal, P.1 moves directly after 3.5 and pushes the cut line up by one day (cut 9.1 too).
 
 ### Candidate additions (not planned, not in the totals)
 
 These are ideas only. They are not steps, they add no days to the table in section 5, and the cut line does not move.
 
-- **PR badges** are part of 9.4 (a trophy on a set and on the finish screen, for a weight record and for a volume record). Nothing extra to plan.
+- **PR badges** are part of 9.4 (a trophy on a set and on the finish screen, for a weight, reps or volume record). Nothing extra to plan.
 - **XP and levels** (about 1 to 1.5 days). Only after everything else planned is done and only if time remains. XP stored per user and awarded inside the workout-finish transaction, a level formula, and a card on the profile or home screen. Depends on 9.4.
 
 
 ## 6. Open questions and risks to settle before step 1.1
 
-1. **PayPal**: ask the professor whether Stripe alone satisfies his note. Default: Stripe only, PayPal optional after 9.5.
+1. **PayPal**: ask the professor whether Stripe alone satisfies his note. Default: Stripe only, PayPal optional after 9.4.
 2. **ML.NET**: resolved 2026-12-19, the professor confirmed the recommender must use ML.NET. Phase 2 is an ML.NET regression (+1 day in 6.2), and step 1.9 checks the runtime first. Risk: Microsoft.ML native libraries may not run on Alpine, so the Api image may move to Debian slim (decided in 1.9).
 3. **Submission date**: the exact deadline of the exam term decides whether day 28 is real; confirm it.
 4. **ClientPlan flow (proposed default)**: purchase creates Pending + payment; trainer accepts (Confirmed) or rejects with reason (Cancelled + full refund); client or admin may cancel Pending or Confirmed with reason and a full refund of the charged amount; Completed only after EndDate. Confirm or change the refund rule for Confirmed plans.
