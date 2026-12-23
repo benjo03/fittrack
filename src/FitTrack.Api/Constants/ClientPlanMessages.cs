@@ -21,6 +21,11 @@ public static class ClientPlanMessages
     public const string TrainerCancelled = "Trener";
     public const string ClientCancelled = "Klijent";
     public const string AdminCancelled = "Administrator";
+    public const string ReviewOnlyCompleted = "Ocijeniti možete samo završen plan.";
+    public const string AlreadyReviewed = "Ovaj plan ste već ocijenili.";
+    public const string RatingRequired = "Ocjena je obavezna.";
+    public const string RatingRange = "Ocjena mora biti od 1 do 5.";
+    public const string CommentLength = "Komentar može imati najviše 1000 znakova.";
 
     public static string StatusLabel(ClientPlanStatus status) => status switch
     {

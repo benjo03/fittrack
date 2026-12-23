@@ -53,6 +53,19 @@ class ClientPlanService {
 
   Future<ClientPlanDetails> complete(int id) => _act(id, 'complete');
 
+  /// Rates the trainer of a completed purchase. Raises [changed], because the
+  /// ratings in the catalog are different afterwards.
+  Future<ClientPlanDetails> review(int id, int rating, String? comment) async {
+    final result = ClientPlanDetails.fromJson(
+      await _client.postObject('$path/$id/review', {
+        'rating': rating,
+        'comment': ?comment,
+      }),
+    );
+    changed.value++;
+    return result;
+  }
+
   Future<PagedResult<ClientPlanListItem>> _list(
     String route,
     int page,

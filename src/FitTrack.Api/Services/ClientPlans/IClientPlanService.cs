@@ -20,4 +20,6 @@ public interface IClientPlanService
     Task<ClientPlanDetailsResponse> CancelAsync(int id, ClientPlanReasonRequest request, CancellationToken cancellationToken);
 
     Task<ClientPlanDetailsResponse> CompleteAsync(int id, CancellationToken cancellationToken);
+
+    Task<ClientPlanDetailsResponse> ReviewAsync(int id, CreateReviewRequest request, CancellationToken cancellationToken);
 }

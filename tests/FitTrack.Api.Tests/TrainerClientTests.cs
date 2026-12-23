@@ -423,9 +423,9 @@ public sealed class TrainerClientTests
         await app.WithDbAsync(async context =>
         {
             await ClientPlanSeeder.SeedAsync(context, "bam", CancellationToken.None);
-            var clientPlan = await context.ClientPlans.SingleAsync();
+            var clientPlan = await context.ClientPlans.SingleAsync(item => item.Id == clientPlanId);
             Assert.Equal(ClientPlanStatus.Cancelled, clientPlan.Status);
-            Assert.Equal(PaymentStatus.Refunded, (await context.Payments.SingleAsync()).Status);
+            Assert.Equal(PaymentStatus.Refunded, (await context.Payments.SingleAsync(payment => payment.ExternalPaymentId == ClientPlanSeeder.ExternalPaymentId)).Status);
         });
     }
 }

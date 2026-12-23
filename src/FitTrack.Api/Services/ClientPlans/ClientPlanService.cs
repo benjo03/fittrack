@@ -80,6 +80,11 @@ public sealed partial class ClientPlanService(
             .ToListAsync(cancellationToken);
 
         var workouts = await LoadWorkoutsAsync(id, row.Status, cancellationToken);
+        var review = await context.Reviews
+            .AsNoTracking()
+            .Where(item => item.ClientPlanId == id)
+            .Select(item => new ClientPlanReviewResponse(item.Rating, item.Comment, item.CreatedAt))
+            .SingleOrDefaultAsync(cancellationToken);
 
         return new ClientPlanDetailsResponse(
             row.Id,
@@ -96,7 +101,8 @@ public sealed partial class ClientPlanService(
             row.CreatedAt,
             row.CancellationReason,
             history,
-            workouts);
+            workouts,
+            review);
     }
 
     // Only the owning client sees the workouts, and only while the plan is Confirmed: that is when a workout can be

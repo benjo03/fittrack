@@ -4,6 +4,7 @@ import 'package:fittrack_shared/fittrack_shared.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../widgets/plan_item_toolbar.dart';
+import '../widgets/rating_line.dart';
 import 'plan_editor_page.dart';
 
 /// The trainer's own plans: search, add, edit, publish and delete.
@@ -364,6 +365,7 @@ class _TrainerPlansScreenState extends State<TrainerPlansScreen> {
                 'Cijena: ${PriceFormat.format(plan.price)}',
                 style: theme.textTheme.bodyMedium,
               ),
+              RatingLine(average: plan.averageRating, count: plan.reviewCount),
               if (plan.isInUse)
                 Text(
                   'Aktivnih klijenata: ${plan.activeClientCount}',

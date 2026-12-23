@@ -8,7 +8,7 @@ namespace FitTrack.Api.Services.Payments;
 
 public sealed class ClientPlanStateMachine(FitTrackDbContext context) : IClientPlanStateMachine
 {
-    private const int DaysPerWeek = 7;
+    public const int DaysPerWeek = 7;
 
     // The one table of allowed changes and of who may make them. A trainer and a client must also own the plan.
     private static readonly IReadOnlyDictionary<(ClientPlanStatus From, ClientPlanStatus To), string[]> Allowed =

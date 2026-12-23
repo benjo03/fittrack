@@ -170,12 +170,39 @@ class ClientPlanWorkout {
   final int exerciseCount;
 }
 
+/// The client's rating of the trainer for one completed purchase.
+class ClientPlanReview {
+  const ClientPlanReview({
+    required this.rating,
+    required this.createdAt,
+    this.comment,
+  });
+
+  factory ClientPlanReview.fromJson(Map<String, dynamic> json) =>
+      switch (json) {
+        {'rating': final int rating, 'createdAt': final String createdAt} =>
+          ClientPlanReview(
+            rating: rating,
+            createdAt: parseServerTime(createdAt),
+            comment: json['comment'] is String
+                ? json['comment'] as String
+                : null,
+          ),
+        _ => throw const ApiException(ApiException.genericMessage),
+      };
+
+  final int rating;
+  final DateTime createdAt;
+  final String? comment;
+}
+
 /// A purchase with its history.
 class ClientPlanDetails {
   const ClientPlanDetails({
     required this.item,
     required this.history,
     this.workouts = const [],
+    this.review,
   });
 
   factory ClientPlanDetails.fromJson(Map<String, dynamic> json) {
@@ -193,6 +220,10 @@ class ClientPlanDetails {
           .cast<Map<String, dynamic>>()
           .map(ClientPlanWorkout.fromJson)
           .toList(),
+      review: switch (json['review']) {
+        final Map<String, dynamic> review => ClientPlanReview.fromJson(review),
+        _ => null,
+      },
     );
   }
 
@@ -201,4 +232,7 @@ class ClientPlanDetails {
 
   /// Filled only for the owning client while the plan is Confirmed.
   final List<ClientPlanWorkout> workouts;
+
+  /// Null until the client has rated the completed plan.
+  final ClientPlanReview? review;
 }

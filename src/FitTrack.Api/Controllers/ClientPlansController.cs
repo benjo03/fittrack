@@ -87,4 +87,12 @@ public sealed class ClientPlansController(
     [Authorize(Roles = $"{AppRoles.Client},{AppRoles.Trainer}")]
     public async Task<ActionResult<ClientPlanDetailsResponse>> Complete(int id, CancellationToken cancellationToken) =>
         await service.CompleteAsync(id, cancellationToken);
+
+    [HttpPost("{id:int}/review")]
+    [Authorize(Roles = AppRoles.Client)]
+    public async Task<ActionResult<ClientPlanDetailsResponse>> Review(
+        int id,
+        CreateReviewRequest request,
+        CancellationToken cancellationToken) =>
+        CreatedAtAction(nameof(Get), new { id }, await service.ReviewAsync(id, request, cancellationToken));
 }

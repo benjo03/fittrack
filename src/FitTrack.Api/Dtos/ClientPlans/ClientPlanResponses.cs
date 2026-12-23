@@ -41,7 +41,11 @@ public sealed record ClientPlanDetailsResponse(
     DateTime CreatedAt,
     string? CancellationReason,
     IReadOnlyList<ClientPlanStatusChangeResponse> History,
-    IReadOnlyList<ClientPlanWorkoutResponse> Workouts);
+    IReadOnlyList<ClientPlanWorkoutResponse> Workouts,
+    ClientPlanReviewResponse? Review);
+
+// The client's rating of the trainer, seen by everyone who sees the purchase.
+public sealed record ClientPlanReviewResponse(int Rating, string? Comment, DateTime CreatedAt);
 
 // A workout of the client's personal copy, to start a logged workout from. Id is only for calls to the API.
 // Workouts are listed only to the owning client while the plan is Confirmed; otherwise the list is empty.

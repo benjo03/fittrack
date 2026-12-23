@@ -2,10 +2,11 @@ import 'package:fittrack_shared/fittrack_shared.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../widgets/load_error_view.dart';
+import '../widgets/review_dialog.dart';
 
 /// One purchase with its status history and the actions the signed in user may
-/// take. A trainer accepts, rejects, cancels or completes; a client cancels or
-/// completes.
+/// take. A trainer accepts, rejects, cancels or completes; a client cancels,
+/// completes or, once it is completed, rates the trainer.
 class ClientPlanDetailsPage extends StatefulWidget {
   const ClientPlanDetailsPage({
     super.key,
@@ -174,6 +175,28 @@ class _ClientPlanDetailsPageState extends State<ClientPlanDetailsPage> {
     );
   }
 
+  Future<void> _rate(ClientPlanListItem item) async {
+    final done = await showReviewDialog(
+      context,
+      trainerName: item.trainerName,
+      onSubmit: (rating, comment) async {
+        final details = await widget.service.review(widget.id, rating, comment);
+        if (mounted) {
+          setState(() => _details = details);
+        }
+      },
+    );
+    if (!mounted) {
+      return;
+    }
+    if (done) {
+      _showMessage('Vaša ocjena trenera je sačuvana.');
+    } else {
+      // Also after closing: the plan may have been rated in the meantime.
+      await _load();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -216,6 +239,7 @@ class _ClientPlanDetailsPageState extends State<ClientPlanDetailsPage> {
         _line('Zahtjev poslan', formatDateTime(item.createdAt)),
         const SizedBox(height: 16),
         _buildActions(item),
+        if (details.review != null) ..._buildReview(theme, details.review!),
         const SizedBox(height: 24),
         Text('Historija statusa', style: theme.textTheme.titleMedium),
         const SizedBox(height: 8),
@@ -225,6 +249,32 @@ class _ClientPlanDetailsPageState extends State<ClientPlanDetailsPage> {
       ],
     );
   }
+
+  List<Widget> _buildReview(ThemeData theme, ClientPlanReview review) => [
+    const SizedBox(height: 24),
+    Text('Ocjena trenera', style: theme.textTheme.titleMedium),
+    const SizedBox(height: 8),
+    Semantics(
+      label: 'Ocjena ${review.rating} od ${Validators.ratingMax}',
+      child: Row(
+        children: [
+          for (
+            var stars = Validators.ratingMin;
+            stars <= Validators.ratingMax;
+            stars++
+          )
+            Icon(
+              stars <= review.rating ? Icons.star : Icons.star_border,
+              color: stars <= review.rating
+                  ? theme.colorScheme.tertiary
+                  : theme.colorScheme.outline,
+            ),
+        ],
+      ),
+    ),
+    if (review.comment != null) Text(review.comment!),
+    Text(formatDateTime(review.createdAt), style: theme.textTheme.bodySmall),
+  ];
 
   Widget _line(String label, String value) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 2),
@@ -290,6 +340,21 @@ class _ClientPlanDetailsPageState extends State<ClientPlanDetailsPage> {
         : (isPending ? null : 'Zahtjev je već obrađen.');
     final completeDisabled = completeReason();
 
+    String? rateReason() {
+      if (_isBusy) {
+        return _busyReason;
+      }
+      if (_details?.review != null) {
+        return 'Ovaj plan ste već ocijenili.';
+      }
+      if (status == ClientPlanStatuses.cancelled) {
+        return 'Otkazan plan nije moguće ocijeniti.';
+      }
+      return isOpen
+          ? 'Trenera možete ocijeniti nakon što plan bude završen.'
+          : null;
+    }
+
     return Wrap(
       spacing: 8,
       runSpacing: 8,
@@ -300,6 +365,8 @@ class _ClientPlanDetailsPageState extends State<ClientPlanDetailsPage> {
         ],
         _action('Otkaži plan', cancelReason, () => _cancel(item)),
         _action('Završi plan', completeDisabled, _complete),
+        if (!widget.isTrainer)
+          _action('Ocijeni trenera', rateReason(), () => _rate(item)),
       ],
     );
   }

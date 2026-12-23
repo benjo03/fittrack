@@ -39,6 +39,14 @@ abstract final class Validators {
   static const chatMessageRequiredMessage = 'Poruka ne smije biti prazna.';
   static const chatMessageTooLongMessage =
       'Poruka može imati najviše $chatMessageMaxLength znakova.';
+  static const ratingMin = 1;
+  static const ratingMax = 5;
+  static const ratingRequiredMessage = 'Ocjena je obavezna.';
+  static const ratingRangeMessage =
+      'Ocjena mora biti od $ratingMin do $ratingMax.';
+  static const commentMaxLength = 1000;
+  static const commentTooLongMessage =
+      'Komentar može imati najviše $commentMaxLength znakova.';
   static const referenceNameMaxLength = 100;
   static const referenceNameRequiredMessage = 'Naziv je obavezan.';
   static const referenceNameTooLongMessage =
@@ -147,6 +155,20 @@ abstract final class Validators {
       return reasonRequiredMessage;
     }
     return text.length > reasonMaxLength ? reasonTooLongMessage : null;
+  }
+
+  /// The stars of a trainer rating.
+  static String? rating(int? value) {
+    if (value == null) {
+      return ratingRequiredMessage;
+    }
+    return value < ratingMin || value > ratingMax ? ratingRangeMessage : null;
+  }
+
+  /// The comment of a rating may be left out.
+  static String? reviewComment(String? value) {
+    final text = value?.trim() ?? '';
+    return text.length > commentMaxLength ? commentTooLongMessage : null;
   }
 
   /// The name of a muscle group, equipment type or split type.

@@ -13,6 +13,8 @@ class PlanListItem {
     required this.isPublished,
     required this.workoutCount,
     required this.activeClientCount,
+    this.averageRating,
+    this.reviewCount = 0,
   });
 
   factory PlanListItem.fromJson(Map<String, dynamic> json) => PlanListItem(
@@ -24,6 +26,8 @@ class PlanListItem {
     isPublished: json['isPublished'] as bool,
     workoutCount: json['workoutCount'] as int,
     activeClientCount: json['activeClientCount'] as int,
+    averageRating: (json['averageRating'] as num?)?.toDouble(),
+    reviewCount: json['reviewCount'] as int? ?? 0,
   );
 
   /// Used only in calls to the API, never shown.
@@ -38,6 +42,10 @@ class PlanListItem {
   /// Open purchases; the plan cannot be deleted while above zero.
   final int activeClientCount;
 
+  /// Null while nobody has rated the plan.
+  final double? averageRating;
+  final int reviewCount;
+
   bool get isInUse => activeClientCount > 0;
 
   PlanListItem withPublished(bool value) => PlanListItem(
@@ -49,6 +57,8 @@ class PlanListItem {
     isPublished: value,
     workoutCount: workoutCount,
     activeClientCount: activeClientCount,
+    averageRating: averageRating,
+    reviewCount: reviewCount,
   );
 }
 
