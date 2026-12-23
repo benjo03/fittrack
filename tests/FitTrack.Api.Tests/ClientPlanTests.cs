@@ -7,8 +7,11 @@ using FitTrack.Api.Entities.Enums;
 using FitTrack.Api.Exceptions;
 using FitTrack.Api.Services.Messaging;
 using FitTrack.Api.Services.Payments;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace FitTrack.Api.Tests;
 
@@ -32,7 +35,8 @@ public sealed class ClientPlanTests
         public ValueTask DisposeAsync() => App.DisposeAsync();
     }
 
-    private static async Task<Session> StartAsync()
+    // With a connection string the API runs on that SQL Server database, which has real transactions.
+    private static async Task<Session> StartAsync(string? sqlServer = null)
     {
         var payments = new FakePaymentService();
         var emails = new FakeEmailPublisher();
@@ -40,6 +44,12 @@ public sealed class ClientPlanTests
         {
             services.AddSingleton<IPaymentService>(payments);
             services.AddSingleton<IEmailPublisher>(emails);
+            if (sqlServer is not null)
+            {
+                services.RemoveAll<DbContextOptions<FitTrackDbContext>>();
+                services.RemoveAll<IDbContextOptionsConfiguration<FitTrackDbContext>>();
+                services.AddDbContext<FitTrackDbContext>(options => options.UseSqlServer(sqlServer));
+            }
         });
         await app.WithDbAsync(context => RoleSeeder.SeedAsync(context, CancellationToken.None));
 
@@ -287,9 +297,46 @@ public sealed class ClientPlanTests
         using var response = await ActAsync(session, id, "cancel", token, "Povreda.");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Equal(2990, Assert.Single(session.Payments.Refunds).AmountMinor);
+        var refund = Assert.Single(session.Payments.Refunds);
+        Assert.StartsWith("pi_", refund.ExternalId);
+        Assert.Equal(2990, refund.AmountMinor);
+        Assert.Equal(PaymentStatus.Refunded, await PaymentStatusAsync(session));
         Assert.Equal(ClientPlanStatus.Cancelled, (await LoadAsync(session, id)).Status);
         Assert.Equal(2, (await ChangesAsync(session, id)).Count);
+    }
+
+    [Theory]
+    [InlineData("client")]
+    [InlineData("trainer")]
+    [InlineData("admin")]
+    public async Task Cancel_of_a_seeded_payment_records_the_full_refund_without_calling_the_provider(string actor)
+    {
+        await using var session = await StartAsync();
+        var id = await BuyAsync(session);
+        using var accept = await ActAsync(session, id, "accept", session.Trainer);
+        Assert.Equal(HttpStatusCode.OK, accept.StatusCode);
+        await session.App.WithDbAsync(async context =>
+        {
+            (await context.Payments.SingleAsync()).ExternalPaymentId = $"{PaymentConstants.SeedReferencePrefix}client_plan";
+            await context.SaveChangesAsync();
+        });
+        // A call to the provider would fail the cancel.
+        session.Payments.RefundFails = true;
+        var token = actor switch { "client" => session.Client, "trainer" => session.Trainer, _ => session.Admin };
+
+        using var response = await ActAsync(session, id, "cancel", token, "Povreda.");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Empty(session.Payments.Refunds);
+        Assert.Equal(ClientPlanStatus.Cancelled, (await LoadAsync(session, id)).Status);
+        await session.App.WithDbAsync(async context =>
+        {
+            var payment = await context.Payments.SingleAsync();
+            Assert.Equal(PaymentStatus.Refunded, payment.Status);
+            Assert.Equal(Price, payment.RefundedAmount);
+            Assert.StartsWith(PaymentConstants.SeedReferencePrefix, payment.ExternalRefundId);
+            Assert.NotNull(payment.RefundedAt);
+        });
     }
 
     [Fact]
@@ -388,11 +435,45 @@ public sealed class ClientPlanTests
         await using var session = await StartAsync();
         var id = await BuyAsync(session);
         session.Payments.RefundFails = true;
+        await session.App.WithDbAsync(async context =>
+            Assert.StartsWith("pi_", (await context.Payments.SingleAsync()).ExternalPaymentId));
 
         using var response = await ActAsync(session, id, "cancel", session.Client, "Pokušaj.");
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Equal(PaymentStatus.Completed, await PaymentStatusAsync(session));
+    }
+
+    [SqlServerFact]
+    public async Task A_failed_refund_of_a_normal_payment_rolls_the_cancel_back()
+    {
+        var connection = new SqlConnectionStringBuilder(Environment.GetEnvironmentVariable(SqlServerFactAttribute.Variable)!)
+        {
+            InitialCatalog = $"fittrack_verify_{Guid.NewGuid():N}",
+        }.ConnectionString;
+        await using var database = new FitTrackDbContext(
+            new DbContextOptionsBuilder<FitTrackDbContext>().UseSqlServer(connection).Options);
+        try
+        {
+            await database.Database.MigrateAsync();
+            await using var session = await StartAsync(connection);
+            var id = await BuyAsync(session);
+            using var accept = await ActAsync(session, id, "accept", session.Trainer);
+            Assert.Equal(HttpStatusCode.OK, accept.StatusCode);
+            session.Payments.RefundFails = true;
+
+            using var response = await ActAsync(session, id, "cancel", session.Client, "Pokušaj.");
+
+            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+            Assert.StartsWith("pi_", (await database.Payments.AsNoTracking().SingleAsync()).ExternalPaymentId);
+            Assert.Equal(PaymentStatus.Completed, await PaymentStatusAsync(session));
+            Assert.Equal(ClientPlanStatus.Confirmed, (await LoadAsync(session, id)).Status);
+            Assert.Single(await ChangesAsync(session, id));
+        }
+        finally
+        {
+            await database.Database.EnsureDeletedAsync();
+        }
     }
 
     [Fact]

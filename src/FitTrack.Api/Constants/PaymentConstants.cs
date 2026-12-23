@@ -13,6 +13,9 @@ public static class PaymentConstants
     public const string ClientPlanMetadataKey = "clientPlanId";
     public const string PaymentMetadataKey = "paymentId";
     public const string RefundKeyPrefix = "fittrack-refund-";
+
+    // Starts the reference of a seeded payment. No money moved for it, so there is nothing to refund at the provider.
+    public const string SeedReferencePrefix = "seed_";
     public const string ChargeAlreadyRefundedCode = "charge_already_refunded";
     public const string RefundSucceededStatus = "succeeded";
     public const string IdempotencyKeyPrefix = "fittrack-purchase-";

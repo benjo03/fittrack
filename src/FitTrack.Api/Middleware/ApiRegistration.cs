@@ -14,6 +14,7 @@ using FitTrack.Api.Services.Progress;
 using FitTrack.Api.Services.Plans;
 using FitTrack.Api.Services.Recommender;
 using FitTrack.Api.Services.ReferenceData;
+using FitTrack.Api.Services.TrainerClients;
 using FitTrack.Api.Services.Verification;
 using FitTrack.Api.Services.Workouts;
 using Microsoft.Extensions.Options;
@@ -48,6 +49,7 @@ public static class ApiRegistration
         services.AddFitTrackExercises();
         services.AddFitTrackVerification();
         services.AddFitTrackPlans();
+        services.AddFitTrackTrainerClients();
         services.AddFitTrackPayments();
         services.AddFitTrackNotifications();
         services.AddFitTrackChat();

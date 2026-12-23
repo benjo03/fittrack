@@ -14,7 +14,8 @@ namespace FitTrack.Api.Controllers;
 [Route(ApiRoutes.ClientPlans)]
 public sealed class ClientPlansController(
     IClientPlanPaymentService paymentService,
-    IClientPlanService service) : ControllerBase
+    IClientPlanService service,
+    IClientPlanContentService contentService) : ControllerBase
 {
     [HttpPost]
     [Authorize(Roles = AppRoles.Client)]
@@ -48,6 +49,19 @@ public sealed class ClientPlansController(
     [HttpGet("{id:int}")]
     public async Task<ActionResult<ClientPlanDetailsResponse>> Get(int id, CancellationToken cancellationToken) =>
         await service.GetAsync(id, cancellationToken);
+
+    [HttpGet("{id:int}/content")]
+    [Authorize(Roles = AppRoles.Trainer)]
+    public async Task<ActionResult<ClientPlanContentResponse>> GetContent(int id, CancellationToken cancellationToken) =>
+        await contentService.GetAsync(id, cancellationToken);
+
+    [HttpPut("{id:int}/content")]
+    [Authorize(Roles = AppRoles.Trainer)]
+    public async Task<ActionResult<ClientPlanContentResponse>> UpdateContent(
+        int id,
+        ClientPlanContentRequest request,
+        CancellationToken cancellationToken) =>
+        await contentService.UpdateAsync(id, request, cancellationToken);
 
     [HttpPost("{id:int}/accept")]
     [Authorize(Roles = AppRoles.Trainer)]

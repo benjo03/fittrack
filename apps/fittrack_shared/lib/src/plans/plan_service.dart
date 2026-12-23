@@ -4,7 +4,7 @@ import 'plan.dart';
 import 'plan_store.dart';
 
 /// The calls for the trainer's own plans.
-class PlanService implements PlanStore {
+class PlanService implements CreatingPlanStore {
   PlanService(this._client);
 
   static const path = '/plans';
@@ -13,6 +13,9 @@ class PlanService implements PlanStore {
 
   @override
   bool get isPersonal => false;
+
+  @override
+  bool get isContentOnly => false;
 
   Future<PagedResult<PlanListItem>> list({
     required int page,

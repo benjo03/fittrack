@@ -16,6 +16,7 @@ public static class ApiRoutes
     public const string PlanCatalog = "/plan-catalog";
     public const string Trainers = "/trainers";
     public const string ClientPlans = "/client-plans";
+    public const string TrainerClients = "/trainer-clients";
     public const string Payments = "/payments";
     public const string Notifications = "/notifications";
     public const string Chat = "/chat";

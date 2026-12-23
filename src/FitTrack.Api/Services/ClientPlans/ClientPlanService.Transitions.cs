@@ -6,6 +6,7 @@ using FitTrack.Api.Entities.Enums;
 using FitTrack.Api.Exceptions;
 using FitTrack.Api.Services.Notifications;
 using FitTrack.Api.Services.Payments;
+using FitTrack.Api.Services.Plans;
 using Microsoft.EntityFrameworkCore;
 
 namespace FitTrack.Api.Services.ClientPlans;
@@ -121,11 +122,7 @@ public sealed partial class ClientPlanService
 
             var now = DateTime.UtcNow;
             var amount = RefundCalculator.Calculate(payment, statusBefore, now);
-            var refund = await payments.RefundAsync(
-                payment.ExternalPaymentId!,
-                StripePaymentService.ToMinorUnits(amount),
-                $"{PaymentConstants.RefundKeyPrefix}{payment.Id}-{payment.ExternalPaymentId}",
-                cancellationToken);
+            var refund = await RefundAtProviderAsync(payment, amount, cancellationToken);
 
             payment.Status = PaymentStatus.Refunded;
             payment.RefundedAmount = refund.AmountMinor / (decimal)PaymentConstants.MinorUnitsPerUnit;
@@ -152,6 +149,24 @@ public sealed partial class ClientPlanService
             context.ChangeTracker.Clear();
             throw;
         }
+    }
+
+    // A seeded payment is recorded as refunded like any other, only the provider is not called.
+    private async Task<RefundInfo> RefundAtProviderAsync(Payment payment, decimal amount, CancellationToken cancellationToken)
+    {
+        var reference = payment.ExternalPaymentId!;
+        var amountMinor = StripePaymentService.ToMinorUnits(amount);
+        if (reference.StartsWith(PaymentConstants.SeedReferencePrefix, StringComparison.Ordinal))
+        {
+            logger.LogInformation("External refund of seeded payment {PaymentId} skipped", payment.Id);
+            return new RefundInfo($"{PaymentConstants.SeedReferencePrefix}refund_{payment.Id}", amountMinor);
+        }
+
+        return await payments.RefundAsync(
+            reference,
+            amountMinor,
+            $"{PaymentConstants.RefundKeyPrefix}{payment.Id}-{reference}",
+            cancellationToken);
     }
 
     private async Task CancelUnpaidAsync(
@@ -264,7 +279,6 @@ public sealed partial class ClientPlanService
         }
     }
 
-    // Every field of every set is copied, so the client's plan is exactly what the trainer sold.
     private async Task<Plan> CopyPlanAsync(int sourcePlanId, CancellationToken cancellationToken)
     {
         var source = await context.Plans
@@ -274,48 +288,6 @@ public sealed partial class ClientPlanService
             .SingleOrDefaultAsync(plan => plan.Id == sourcePlanId, cancellationToken)
             ?? throw new NotFoundException(ClientPlanMessages.PlanSourceMissing);
 
-        return new Plan
-        {
-            TrainerId = source.TrainerId,
-            Name = source.Name,
-            Description = source.Description,
-            SplitTypeId = source.SplitTypeId,
-            DurationWeeks = source.DurationWeeks,
-            Price = source.Price,
-            ImagePath = source.ImagePath,
-            IsTemplate = false,
-            SourcePlanId = source.Id,
-            IsPublished = false,
-            IsDeleted = false,
-            CreatedAt = DateTime.UtcNow,
-            Workouts = source.Workouts
-                .OrderBy(workout => workout.Order).ThenBy(workout => workout.Id)
-                .Select(workout => new PlanWorkout
-                {
-                    Name = workout.Name,
-                    Order = workout.Order,
-                    Exercises = workout.Exercises
-                        .OrderBy(exercise => exercise.Order).ThenBy(exercise => exercise.Id)
-                        .Select(exercise => new PlanExercise
-                        {
-                            ExerciseId = exercise.ExerciseId,
-                            Order = exercise.Order,
-                            Sets = exercise.Sets
-                                .OrderBy(set => set.Order).ThenBy(set => set.Id)
-                                .Select(set => new PlanExerciseSet
-                                {
-                                    Order = set.Order,
-                                    SetType = set.SetType,
-                                    TargetReps = set.TargetReps,
-                                    TargetRepsMax = set.TargetRepsMax,
-                                    TargetRir = set.TargetRir,
-                                    IsUnilateral = set.IsUnilateral,
-                                })
-                                .ToList(),
-                        })
-                        .ToList(),
-                })
-                .ToList(),
-        };
+        return PlanCopier.Copy(source);
     }
 }

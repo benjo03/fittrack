@@ -198,6 +198,7 @@ class PlanDraft {
     this.price,
     this.isPublished = false,
     this.isPersonal = false,
+    this.isContentOnly = false,
     List<PlanWorkoutDraft>? workouts,
   }) : workouts = workouts ?? [PlanWorkoutDraft()];
 
@@ -221,6 +222,17 @@ class PlanDraft {
         .toList(),
   );
 
+  /// The content of a client's copy: the plan's name, for the reader only, and
+  /// its workouts.
+  factory PlanDraft.fromContentJson(Map<String, dynamic> json) => PlanDraft(
+    name: json['planName'] as String,
+    isContentOnly: true,
+    workouts: (json['workouts'] as List)
+        .cast<Map<String, dynamic>>()
+        .map(PlanWorkoutDraft.fromJson)
+        .toList(),
+  );
+
   final int? id;
   String name;
   String description;
@@ -231,15 +243,20 @@ class PlanDraft {
 
   /// A client's own plan: no weeks, price or publishing.
   final bool isPersonal;
+
+  /// A client's copy edited by the trainer: only the workouts are shown and sent.
+  final bool isContentOnly;
   final List<PlanWorkoutDraft> workouts;
 
   bool get canAddWorkout => workouts.length < PlanLimits.maxWorkouts;
 
   Map<String, dynamic> toJson() => {
-    'name': name.trim(),
-    'description': description.trim().isEmpty ? null : description.trim(),
-    'splitTypeId': splitTypeId,
-    if (!isPersonal) ...{'durationWeeks': durationWeeks, 'price': price},
+    if (!isContentOnly) ...{
+      'name': name.trim(),
+      'description': description.trim().isEmpty ? null : description.trim(),
+      'splitTypeId': splitTypeId,
+      if (!isPersonal) ...{'durationWeeks': durationWeeks, 'price': price},
+    },
     'workouts': [for (final workout in workouts) workout.toJson()],
   };
 }

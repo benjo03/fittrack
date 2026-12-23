@@ -17,9 +17,10 @@ class PlanEditorPage extends StatefulWidget {
     required this.splitTypes,
     required this.muscleGroups,
     this.planId,
-  });
+  }) : assert(planId != null || plans is CreatingPlanStore);
 
-  /// Trainer plans or the client's own plans; the editor adapts to the store.
+  /// Trainer plans, the client's own plans or a client's copy of a bought
+  /// plan; the editor adapts to the store.
   final PlanStore plans;
   final ExerciseService exercises;
   final List<ReferenceOption> splitTypes;
@@ -37,10 +38,16 @@ class _PlanEditorPageState extends State<PlanEditorPage>
   static const _sendingReason = 'Snimanje plana je u toku.';
   static const _publishedNotice =
       'Plan je objavljen: izmjene su odmah vidljive njegovim kupcima.';
+  static const _clientNotice = 'Izmjene su odmah vidljive klijentu.';
   static const _basicTab = 0;
   static const _workoutsTab = 1;
 
-  late final _tabs = TabController(length: 2, vsync: this);
+  /// A client's copy has no basic data to change, so it shows no tabs.
+  late final _tabs = TabController(
+    length: 2,
+    initialIndex: widget.plans.isContentOnly ? _workoutsTab : _basicTab,
+    vsync: this,
+  );
 
   PlanDraft? _draft;
   String? _loadError;
@@ -118,11 +125,13 @@ class _PlanEditorPageState extends State<PlanEditorPage>
   List<String> _shownFields() {
     final draft = _draft!;
     final fields = <String>[
-      'name',
-      'description',
-      'splitTypeId',
-      'durationWeeks',
-      'price',
+      if (!draft.isContentOnly) ...[
+        'name',
+        'description',
+        'splitTypeId',
+        'durationWeeks',
+        'price',
+      ],
       'workouts',
     ];
     for (var w = 0; w < draft.workouts.length; w++) {
@@ -185,7 +194,7 @@ class _PlanEditorPageState extends State<PlanEditorPage>
 
     await submitForm(_shownFields().toSet(), () async {
       final saved = widget.planId == null
-          ? await widget.plans.create(draft)
+          ? await (widget.plans as CreatingPlanStore).create(draft)
           : await widget.plans.update(widget.planId!, draft);
       if (mounted) {
         Navigator.of(context).pop(saved);
@@ -306,24 +315,31 @@ class _PlanEditorPageState extends State<PlanEditorPage>
     final draft = _draft;
     final isNew = widget.planId == null;
     final isPersonal = widget.plans.isPersonal;
+    final isContentOnly = widget.plans.isContentOnly;
 
     return TabbedFormPage(
-      title: isPersonal
+      title: isContentOnly
+          ? 'Izmjena plana klijenta'
+          : isPersonal
           ? (isNew ? 'Novi vlastiti plan' : 'Izmjena vlastitog plana')
           : (isNew ? 'Novi plan' : 'Izmjena plana'),
       formKey: formKey,
       blockedReason: isSending ? _sendingReason : null,
       isDirty: _isDirty,
       onChanged: _onEdited,
-      tabBar: TabBar(
-        controller: _tabs,
-        tabs: [
-          _buildTab('Osnovno', _basicTab),
-          _buildTab('Treninzi', _workoutsTab),
-        ],
-      ),
+      tabBar: isContentOnly
+          ? null
+          : TabBar(
+              controller: _tabs,
+              tabs: [
+                _buildTab('Osnovno', _basicTab),
+                _buildTab('Treninzi', _workoutsTab),
+              ],
+            ),
       body: draft == null
           ? _buildLoading()
+          : isContentOnly
+          ? _buildWorkoutsTab(draft)
           : IndexedStack(
               index: _tabs.index,
               children: [_buildBasicTab(draft), _buildWorkoutsTab(draft)],
@@ -399,6 +415,22 @@ class _PlanEditorPageState extends State<PlanEditorPage>
     );
   }
 
+  Widget _buildNotice(ThemeData theme, String text) => Card(
+    color: theme.colorScheme.secondaryContainer,
+    child: ListTile(
+      leading: Icon(
+        Icons.info_outline,
+        color: theme.colorScheme.onSecondaryContainer,
+      ),
+      title: Text(
+        text,
+        style: theme.textTheme.bodyMedium?.copyWith(
+          color: theme.colorScheme.onSecondaryContainer,
+        ),
+      ),
+    ),
+  );
+
   Widget _buildBasicTab(PlanDraft draft) {
     final theme = Theme.of(context);
 
@@ -406,21 +438,7 @@ class _PlanEditorPageState extends State<PlanEditorPage>
       padding: const EdgeInsets.all(24),
       children: [
         if (draft.isPublished) ...[
-          Card(
-            color: theme.colorScheme.secondaryContainer,
-            child: ListTile(
-              leading: Icon(
-                Icons.info_outline,
-                color: theme.colorScheme.onSecondaryContainer,
-              ),
-              title: Text(
-                _publishedNotice,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.colorScheme.onSecondaryContainer,
-                ),
-              ),
-            ),
-          ),
+          _buildNotice(theme, _publishedNotice),
           const SizedBox(height: 16),
         ],
         TextFormField(
@@ -523,6 +541,10 @@ class _PlanEditorPageState extends State<PlanEditorPage>
     return ListView(
       padding: const EdgeInsets.all(24),
       children: [
+        if (draft.isContentOnly) ...[
+          _buildNotice(theme, '${draft.name}\n$_clientNotice'),
+          const SizedBox(height: 16),
+        ],
         ReorderableListView(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),

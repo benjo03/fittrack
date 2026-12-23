@@ -29,6 +29,7 @@ public sealed class DatabaseSeederTests : IDisposable
             scope.ServiceProvider.GetRequiredService<FitTrack.Api.Data.FitTrackDbContext>(),
             new PasswordService(),
             Microsoft.Extensions.Options.Options.Create(new UploadOptions { Path = _uploads, MaxSizeBytes = 1 }),
+            Microsoft.Extensions.Options.Options.Create(new PaymentOptions { Currency = "bam" }),
             NullLogger<DatabaseSeeder>.Instance);
         await seeder.SeedAsync(CancellationToken.None);
     }

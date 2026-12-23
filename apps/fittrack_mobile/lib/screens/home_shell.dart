@@ -13,6 +13,7 @@ import 'conversation_list_page.dart';
 import 'my_plans_screen.dart';
 import 'plan_catalog_screen.dart';
 import 'profile_edit_page.dart';
+import 'trainer_clients_screen.dart';
 import 'trainer_home_screen.dart';
 import 'trainer_plans_screen.dart';
 
@@ -27,13 +28,14 @@ class HomeShell extends StatefulWidget {
   State<HomeShell> createState() => _HomeShellState();
 }
 
-enum _Tab { home, plans, requests, catalog, myPlans, account }
+enum _Tab { home, plans, requests, clients, catalog, myPlans, account }
 
 class _HomeShellState extends State<HomeShell> {
   static const _titles = {
     _Tab.home: 'Početna',
     _Tab.plans: 'Planovi',
     _Tab.requests: 'Zahtjevi',
+    _Tab.clients: 'Moji klijenti',
     _Tab.catalog: 'Planovi',
     _Tab.myPlans: 'Moji planovi',
     _Tab.account: 'Nalog',
@@ -42,6 +44,7 @@ class _HomeShellState extends State<HomeShell> {
     _Tab.home: (Icons.home_outlined, Icons.home),
     _Tab.plans: (Icons.list_alt_outlined, Icons.list_alt),
     _Tab.requests: (Icons.inbox_outlined, Icons.inbox),
+    _Tab.clients: (Icons.group_outlined, Icons.group),
     _Tab.catalog: (Icons.storefront_outlined, Icons.storefront),
     _Tab.myPlans: (Icons.assignment_outlined, Icons.assignment),
     _Tab.account: (Icons.person_outline, Icons.person),
@@ -61,6 +64,8 @@ class _HomeShellState extends State<HomeShell> {
   late final _recommendations = RecommendationService(widget.client);
   late final _progress = ProgressService(widget.client);
   late final _workouts = WorkoutService(widget.client);
+  late final _trainerClients = TrainerClientService(widget.client);
+  late final _planContent = ClientPlanContentStore(widget.client);
   late final _notifications = NotificationCenter(
     service: NotificationService(widget.client),
     link: SignalRNotificationLink(
@@ -113,7 +118,7 @@ class _HomeShellState extends State<HomeShell> {
 
   static List<_Tab> _tabsFor(String role) => [
     _Tab.home,
-    if (role == AppRoles.trainer) ...[_Tab.plans, _Tab.requests],
+    if (role == AppRoles.trainer) ...[_Tab.plans, _Tab.requests, _Tab.clients],
     if (role == AppRoles.client) ...[_Tab.catalog, _Tab.myPlans],
     _Tab.account,
   ];
@@ -315,6 +320,13 @@ class _HomeShellState extends State<HomeShell> {
           splitTypes: _splitTypes,
           muscleGroups: _muscleGroups,
         ),
+        (_Tab.clients, _) => TrainerClientsScreen(
+          clients: _trainerClients,
+          content: _planContent,
+          exercises: _exercises,
+          muscleGroups: _muscleGroups,
+          changes: _chat,
+        ),
         (_Tab.requests, _) => ClientPlanListScreen(
           service: _clientPlans,
           mode: ClientPlanListMode.trainer,
@@ -345,7 +357,7 @@ class _HomeShellState extends State<HomeShell> {
             NavigationDestination(
               icon: Icon(_icons[item]!.$1),
               selectedIcon: Icon(_icons[item]!.$2),
-              label: _titles[item]!,
+              label: item == _Tab.clients ? 'Klijenti' : _titles[item]!,
             ),
         ],
       ),

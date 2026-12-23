@@ -20,7 +20,9 @@ class TabbedFormPage extends StatelessWidget {
 
   final String title;
   final GlobalKey<FormState> formKey;
-  final Widget tabBar;
+
+  /// Null for a form that shows only one of its parts.
+  final Widget? tabBar;
   final Widget body;
   final Widget bottom;
   final bool isDirty;
@@ -61,7 +63,7 @@ class TabbedFormPage extends StatelessWidget {
         body: SafeArea(
           child: Column(
             children: [
-              tabBar,
+              ?tabBar,
               Expanded(
                 child: Form(key: formKey, onChanged: onChanged, child: body),
               ),

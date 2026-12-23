@@ -59,7 +59,7 @@ public static class PlanMappings
         plan.CreatedAt,
         ToFullWorkouts(plan));
 
-    private static List<PlanWorkoutResponse> ToFullWorkouts(Plan plan) => plan.Workouts
+    public static List<PlanWorkoutResponse> ToFullWorkouts(Plan plan) => plan.Workouts
         .OrderBy(workout => workout.Order)
         .ThenBy(workout => workout.Id)
         .Select(workout => new PlanWorkoutResponse(

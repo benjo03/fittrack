@@ -1,6 +1,7 @@
 import 'package:fittrack_shared/fittrack_shared.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../widgets/date_range_filter.dart';
 import '../widgets/load_error_view.dart';
 import 'goal_page.dart';
 import 'health_log_form_page.dart';
@@ -31,10 +32,7 @@ class _HealthLogPageState extends State<HealthLogPage> {
 
   bool get _hasMore => _items.length < _totalCount;
   bool get _hasFilter => _firstDay != null || _lastDay != null;
-  String? get _rangeError =>
-      _firstDay != null && _lastDay != null && _lastDay!.isBefore(_firstDay!)
-      ? 'Datum "Do" ne može biti prije datuma "Od".'
-      : null;
+  String? get _rangeError => DateRangeFilter.errorFor(_firstDay, _lastDay);
 
   @override
   void initState() {
@@ -87,25 +85,13 @@ class _HealthLogPageState extends State<HealthLogPage> {
     }
   }
 
-  Future<void> _pick({required bool isFirst}) async {
-    final today = DateTime.now();
-    final current = (isFirst ? _firstDay : _lastDay) ?? today;
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: current.isAfter(today) ? today : current,
-      firstDate: DateTime(2020),
-      lastDate: today,
-      helpText: isFirst ? 'Početni datum' : 'Završni datum',
-    );
-    if (picked == null || !mounted) {
+  Future<void> _setRange(DateTime? firstDay, DateTime? lastDay) async {
+    if (!mounted) {
       return;
     }
     setState(() {
-      if (isFirst) {
-        _firstDay = picked;
-      } else {
-        _lastDay = picked;
-      }
+      _firstDay = firstDay;
+      _lastDay = lastDay;
     });
     await _applyFilter();
   }
@@ -119,18 +105,6 @@ class _HealthLogPageState extends State<HealthLogPage> {
       return;
     }
     await _load(reset: true);
-  }
-
-  Future<void> _clear({bool? isFirst}) async {
-    setState(() {
-      if (isFirst == null || isFirst) {
-        _firstDay = null;
-      }
-      if (isFirst == null || !isFirst) {
-        _lastDay = null;
-      }
-    });
-    await _applyFilter();
   }
 
   /// Opens the entry form; the list is read again when an entry was saved or
@@ -180,7 +154,11 @@ class _HealthLogPageState extends State<HealthLogPage> {
       body: Column(
         children: [
           _buildGoal(theme),
-          _buildFilter(theme),
+          DateRangeFilter(
+            firstDay: _firstDay,
+            lastDay: _lastDay,
+            onChanged: _setRange,
+          ),
           Expanded(child: _buildBody(theme)),
         ],
       ),
@@ -206,61 +184,6 @@ class _HealthLogPageState extends State<HealthLogPage> {
       ),
     );
   }
-
-  Widget _buildFilter(ThemeData theme) {
-    final rangeError = _rangeError;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(child: _dayButton('Od', _firstDay, isFirst: true)),
-              const SizedBox(width: 8),
-              Expanded(child: _dayButton('Do', _lastDay, isFirst: false)),
-            ],
-          ),
-          if (rangeError != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Text(
-                rangeError,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.error,
-                ),
-              ),
-            ),
-          Align(
-            alignment: Alignment.centerRight,
-            child: Tooltip(
-              message: _hasFilter
-                  ? 'Ukloni oba datuma'
-                  : 'Datumi nisu odabrani.',
-              child: TextButton(
-                onPressed: _hasFilter ? () => _clear() : null,
-                child: const Text('Poništi filter'),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _dayButton(String label, DateTime? value, {required bool isFirst}) =>
-      value == null
-      ? OutlinedButton.icon(
-          onPressed: () => _pick(isFirst: isFirst),
-          icon: const Icon(Icons.calendar_today),
-          label: Text(label),
-        )
-      : InputChip(
-          label: Text('$label: ${formatDate(value)}'),
-          onPressed: () => _pick(isFirst: isFirst),
-          onDeleted: () => _clear(isFirst: isFirst),
-          deleteButtonTooltipMessage: 'Ukloni datum "$label"',
-        );
 
   Widget _buildBody(ThemeData theme) {
     if (_items.isEmpty) {

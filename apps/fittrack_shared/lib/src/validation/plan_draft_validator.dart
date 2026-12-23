@@ -16,15 +16,17 @@ abstract final class PlanDraftValidator {
       }
     }
 
-    check('name', PlanValidators.name(draft.name));
-    check('description', PlanValidators.description(draft.description));
-    check('splitTypeId', PlanValidators.splitType(draft.splitTypeId));
-    if (!draft.isPersonal) {
-      check(
-        'durationWeeks',
-        PlanValidators.weeks(draft.durationWeeks?.toString()),
-      );
-      check('price', PlanValidators.priceAmount(draft.price));
+    if (!draft.isContentOnly) {
+      check('name', PlanValidators.name(draft.name));
+      check('description', PlanValidators.description(draft.description));
+      check('splitTypeId', PlanValidators.splitType(draft.splitTypeId));
+      if (!draft.isPersonal) {
+        check(
+          'durationWeeks',
+          PlanValidators.weeks(draft.durationWeeks?.toString()),
+        );
+        check('price', PlanValidators.priceAmount(draft.price));
+      }
     }
     if (draft.workouts.isEmpty ||
         draft.workouts.length > PlanLimits.maxWorkouts) {

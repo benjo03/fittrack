@@ -467,6 +467,7 @@ void main() {
       );
     await trainer.pump(tester, storedToken: 'saved');
     expect(find.text('Zahtjevi'), findsOneWidget);
+    expect(find.text('Klijenti'), findsOneWidget);
     expect(find.text('Moji planovi'), findsNothing);
   });
 

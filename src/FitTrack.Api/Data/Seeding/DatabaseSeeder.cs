@@ -9,6 +9,7 @@ public sealed class DatabaseSeeder(
     FitTrackDbContext context,
     IPasswordService passwordService,
     IOptions<UploadOptions> uploadOptions,
+    IOptions<PaymentOptions> paymentOptions,
     ILogger<DatabaseSeeder> logger)
 {
     private static string ImageSourcePath => Path.Combine(AppContext.BaseDirectory, "SeedData", "Images");
@@ -24,6 +25,7 @@ public sealed class DatabaseSeeder(
             await PlanSeeder.SeedAsync(context, cancellationToken);
             await NewsSeeder.SeedAsync(context, cancellationToken);
             await HealthLogSeeder.SeedAsync(context, cancellationToken);
+            await ClientPlanSeeder.SeedAsync(context, paymentOptions.Value.Currency, cancellationToken);
             await WorkoutHistorySeeder.SeedAsync(context, cancellationToken);
             await transaction.CommitAsync(cancellationToken);
         }

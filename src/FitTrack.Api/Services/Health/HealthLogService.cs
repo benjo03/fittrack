@@ -14,43 +14,8 @@ public sealed class HealthLogService(
     ICurrentUserService currentUser,
     ILogger<HealthLogService> logger) : IHealthLogService
 {
-    public async Task<PagedResult<HealthLogResponse>> ListAsync(PagedRequest paging, HealthLogFilter filter, CancellationToken cancellationToken)
-    {
-        if (filter is { From: { } from, To: { } to } && to < from)
-        {
-            throw new BusinessException(
-                HealthLogMessages.HistoryRange,
-                new Dictionary<string, string[]> { [HealthLogMessages.HistoryToField] = [HealthLogMessages.HistoryRange] });
-        }
-
-        var userId = currentUser.UserId;
-        var query = context.HealthLogs.AsNoTracking().Where(log => log.UserId == userId);
-        if (filter.From is { } lower)
-        {
-            query = query.Where(log => log.Date >= lower);
-        }
-
-        if (filter.To is { } upper)
-        {
-            query = query.Where(log => log.Date <= upper);
-        }
-
-        var totalCount = await query.CountAsync(cancellationToken);
-        var items = await query
-            .OrderByDescending(log => log.Date)
-            .Skip(paging.Skip)
-            .Take(paging.PageSize)
-            .Select(log => new HealthLogResponse(log.Id, log.Date, log.WeightKg, log.CaloriesKcal))
-            .ToListAsync(cancellationToken);
-
-        return new PagedResult<HealthLogResponse>
-        {
-            Items = items,
-            Page = paging.Page,
-            PageSize = paging.PageSize,
-            TotalCount = totalCount,
-        };
-    }
+    public Task<PagedResult<HealthLogResponse>> ListAsync(PagedRequest paging, HealthLogFilter filter, CancellationToken cancellationToken) =>
+        HealthLogQueries.PageAsync(context, currentUser.UserId, paging, filter, cancellationToken);
 
     public async Task<HealthLogResponse> GetAsync(int id, CancellationToken cancellationToken)
     {

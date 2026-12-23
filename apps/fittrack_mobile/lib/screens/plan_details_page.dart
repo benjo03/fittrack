@@ -200,6 +200,14 @@ class _PlanDetailsPageState extends State<PlanDetailsPage> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Text(
+              'Trener će moći vidjeti vaš dnevnik zdravlja dok je plan aktivan.',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodySmall,
+            ),
+          ),
           FilledButton(
             onPressed: _isBuying ? null : () => _buy(plan),
             child: _isBuying

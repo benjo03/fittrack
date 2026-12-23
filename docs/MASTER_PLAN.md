@@ -552,6 +552,8 @@ These are ideas only. They are not steps, they add no days to the table in secti
 
 - **PR badges** are part of 9.4 (a trophy on a set and on the finish screen, for a weight, reps or volume record). Nothing extra to plan.
 - **XP and levels** (about 1 to 1.5 days). Only after everything else planned is done and only if time remains. XP stored per user and awarded inside the workout-finish transaction, a level formula, and a card on the profile or home screen. Depends on 9.4.
+- **Trainer view of a client's progress and history** (optional, only after Phase 8). Read-only, for clients with a Confirmed plan of the trainer, reusing the 6.3 progress endpoints and the workout history. Left out of 7.1 on 2026-12-23.
+- **Notify the client when the trainer edits their plan** (optional). A notification from the plan-content save of 7.1, opened like the other plan notifications. Left out of 7.1 on 2026-12-23.
 
 
 ## 6. Open questions and risks to settle before step 1.1
