@@ -225,15 +225,17 @@ class _PlanEditorPageState extends State<PlanEditorPage>
     }
   }
 
-  Future<void> _addExercise(PlanWorkoutDraft workout) async {
-    final picked = await Navigator.of(context).push<Exercise>(
-      MaterialPageRoute(
-        builder: (_) => ExercisePickerPage(
-          service: widget.exercises,
-          muscleGroups: widget.muscleGroups,
-        ),
+  Future<Exercise?> _pickExercise() => Navigator.of(context).push<Exercise>(
+    MaterialPageRoute(
+      builder: (_) => ExercisePickerPage(
+        service: widget.exercises,
+        muscleGroups: widget.muscleGroups,
       ),
-    );
+    ),
+  );
+
+  Future<void> _addExercise(PlanWorkoutDraft workout) async {
+    final picked = await _pickExercise();
     if (picked == null || !mounted) {
       return;
     }
@@ -247,6 +249,21 @@ class _PlanEditorPageState extends State<PlanEditorPage>
         ),
       ),
     );
+  }
+
+  /// The same exercise, or leaving the picker, changes nothing.
+  Future<void> _replaceExercise(
+    PlanWorkoutDraft workout,
+    int index,
+    String path,
+  ) async {
+    final current = workout.exercises[index];
+    final picked = await _pickExercise();
+    if (picked == null || !mounted || picked.id == current.exerciseId) {
+      return;
+    }
+    clearServerError('$path.exerciseId');
+    _touch(() => workout.exercises[index] = current.replacedWith(picked));
   }
 
   Future<void> _removeWorkout(PlanDraft draft, int index) async {
@@ -630,6 +647,8 @@ class _PlanEditorPageState extends State<PlanEditorPage>
                       exercises: widget.exercises,
                       errorOf: _error,
                       onMove: (delta) => _move(workout.exercises, e, delta),
+                      onReplace: () =>
+                          _replaceExercise(workout, e, '$path.exercises[$e]'),
                       onRemove: () => _removeExercise(workout, e),
                       onUnilateralChanged: (value) => _touch(
                         () => workout.exercises[e].setAllUnilateral(value),

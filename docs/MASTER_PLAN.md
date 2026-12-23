@@ -400,7 +400,7 @@ Includes the base of should-have 1 (StartedAt/EndedAt, statuses, one active work
 
 **7.1a Replace exercise in the plan editor** (0.25 day, added 2026-12-23)
 - Goal: an exercise in a plan is replaced without entering its sets again.
-- Backend: the content update accepts a changed exercise on an existing plan row, keeping the row's id (the synchronizer matches by id). Logged workouts keep the exercise that was actually performed. Only exercises the user may use are accepted; others give the existing validation or 404 behavior.
+- Backend: the content update accepts a changed exercise on an existing plan row, keeping the row's id (the synchronizer matches by id). Logged workouts keep the exercise that was actually performed, and finished ones keep their link to the plan row. A workout in progress from an own plan that still holds the replaced exercise loses that link, so finishing it does not offer to undo the replacement. Only exercises the user may use are accepted; others give the existing validation or 404 behavior.
 - Mobile: the exercise menu in the shared plan editor gets "Zamijeni vježbu". It opens the existing exercise picker and replaces the exercise while keeping the position, the sets and their targets (reps, RIR, unilateral). Replacing with the same exercise does nothing. Works wherever the editor is used (the trainer's own plans, a client's personal plan, a trainer editing a client's copy from 7.1).
 - Checklist: D, E, H
 - Done when: an exercise is replaced in each of the three uses of the editor and keeps its position, sets and targets; earlier logged workouts are unchanged.

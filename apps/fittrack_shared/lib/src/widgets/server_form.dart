@@ -18,6 +18,13 @@ mixin ServerForm<T extends StatefulWidget> on State<T> {
 
   String? serverError(String field) => _fieldErrors[field]?.join(' ');
 
+  /// Drops the message of a field whose value was replaced.
+  void clearServerError(String field) {
+    if (_fieldErrors.containsKey(field)) {
+      setState(() => _fieldErrors = {..._fieldErrors}..remove(field));
+    }
+  }
+
   /// Validates and, when the input is valid, runs [send]. [shownFields] are
   /// the server's names of the fields this form displays.
   Future<void> submitForm(

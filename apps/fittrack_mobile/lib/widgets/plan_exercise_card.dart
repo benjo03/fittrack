@@ -18,6 +18,7 @@ class PlanExerciseCard extends StatelessWidget {
     required this.exercises,
     required this.errorOf,
     required this.onMove,
+    required this.onReplace,
     required this.onRemove,
     required this.onUnilateralChanged,
     required this.onAddSet,
@@ -46,6 +47,7 @@ class PlanExerciseCard extends StatelessWidget {
   final String? Function(String path) errorOf;
 
   final ValueChanged<int> onMove;
+  final VoidCallback onReplace;
   final VoidCallback onRemove;
   final ValueChanged<bool> onUnilateralChanged;
   final VoidCallback onAddSet;
@@ -142,6 +144,7 @@ class PlanExerciseCard extends StatelessWidget {
               _ExerciseAction.unilateral => onUnilateralChanged(
                 !exercise.isAllUnilateral,
               ),
+              _ExerciseAction.replace => onReplace(),
               _ExerciseAction.remove => onRemove(),
             },
             itemBuilder: (_) => [
@@ -167,6 +170,10 @@ class PlanExerciseCard extends StatelessWidget {
                 value: _ExerciseAction.unilateral,
                 checked: exercise.isAllUnilateral,
                 child: const Text('Unilateralno za sve serije'),
+              ),
+              const PopupMenuItem(
+                value: _ExerciseAction.replace,
+                child: Text('Zamijeni vježbu'),
               ),
               PopupMenuItem(
                 value: _ExerciseAction.remove,
@@ -250,7 +257,7 @@ class PlanExerciseCard extends StatelessWidget {
   }
 }
 
-enum _ExerciseAction { moveUp, moveDown, unilateral, remove }
+enum _ExerciseAction { moveUp, moveDown, unilateral, replace, remove }
 
 class _ErrorText extends StatelessWidget {
   const _ErrorText(this.message);

@@ -6,6 +6,7 @@ using FitTrack.Api.Entities.Enums;
 using FitTrack.Api.Services.Plans;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 
 namespace FitTrack.Api.Tests;
 
@@ -26,13 +27,19 @@ public sealed class SqlServerFactAttribute : FactAttribute
 
 public sealed class SqlServerPlanEditTests
 {
-    private static FitTrackDbContext CreateContext(string database)
+    private static FitTrackDbContext CreateContext(string database, Action<string>? onCommand = null)
     {
         var builder = new SqlConnectionStringBuilder(Environment.GetEnvironmentVariable(SqlServerFactAttribute.Variable)!)
         {
             InitialCatalog = database,
         };
-        return new FitTrackDbContext(new DbContextOptionsBuilder<FitTrackDbContext>().UseSqlServer(builder.ConnectionString).Options);
+        var options = new DbContextOptionsBuilder<FitTrackDbContext>().UseSqlServer(builder.ConnectionString);
+        if (onCommand is not null)
+        {
+            options.LogTo(onCommand, [RelationalEventId.CommandExecuted]);
+        }
+
+        return new FitTrackDbContext(options.Options);
     }
 
     [SqlServerFact]
@@ -146,6 +153,108 @@ public sealed class SqlServerPlanEditTests
             Assert.Equal(keptExercise.Id, logged[0].PlanExerciseId);
             Assert.Null(logged[1].PlanExerciseId);
             Assert.Equal(exercises[1].Id, logged[1].ExerciseId);
+        }
+        finally
+        {
+            await context.Database.EnsureDeletedAsync();
+        }
+    }
+
+    [SqlServerFact]
+    public async Task Replaced_rows_of_an_own_plan_are_unlinked_from_the_active_workout_with_one_query()
+    {
+        var database = $"fittrack_verify_{Guid.NewGuid():N}";
+        var commands = new List<string>();
+        await using var context = CreateContext(database, commands.Add);
+        try
+        {
+            await context.Database.MigrateAsync();
+
+            var split = new SplitType { Name = "Full body" };
+            var muscle = new MuscleGroup { Name = "Grudi" };
+            var equipment = new EquipmentType { Name = "Šipka" };
+            var user = new User
+            {
+                Username = "klijent",
+                Email = "klijent@example.test",
+                PasswordHash = "x",
+                PasswordSalt = "x",
+                FirstName = "Test",
+                LastName = "Klijent",
+                Role = new Role { Name = AppRoles.Client },
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow,
+            };
+            context.AddRange(split, muscle, equipment, user);
+            await context.SaveChangesAsync();
+            var exercises = new[] { "Potisak", "Zgib", "Čučanj", "Veslanje" }
+                .Select(name => new Exercise { Name = name, MuscleGroupId = muscle.Id, EquipmentTypeId = equipment.Id })
+                .ToList();
+            context.Exercises.AddRange(exercises);
+            await context.SaveChangesAsync();
+
+            var rows = exercises.Take(2)
+                .Select((exercise, index) => new PlanExercise
+                {
+                    ExerciseId = exercise.Id,
+                    Order = index + 1,
+                    Sets = [new PlanExerciseSet { Order = 1, TargetReps = 8 }],
+                })
+                .ToList();
+            var workout = new PlanWorkout { Name = "Dan A", Order = 1, Exercises = rows };
+            var plan = new Plan
+            {
+                Name = "Moj plan",
+                SplitTypeId = split.Id,
+                OwnerClientId = user.Id,
+                CreatedAt = DateTime.UtcNow,
+                Workouts = [workout],
+            };
+            context.Plans.Add(plan);
+            await context.SaveChangesAsync();
+            context.WorkoutLogs.Add(new WorkoutLog
+            {
+                UserId = user.Id,
+                PlanWorkoutId = workout.Id,
+                Name = "Dan A",
+                Status = WorkoutLogStatus.InProgress,
+                StartedAt = DateTime.UtcNow,
+                CreatedAt = DateTime.UtcNow,
+                Exercises = rows
+                    .Select((row, index) => new WorkoutLogExercise { ExerciseId = row.ExerciseId, PlanExerciseId = row.Id, Order = index })
+                    .ToList(),
+            });
+            await context.SaveChangesAsync();
+            context.ChangeTracker.Clear();
+
+            var tracked = await context.Plans
+                .AsSplitQuery()
+                .Include(item => item.Workouts).ThenInclude(item => item.Exercises).ThenInclude(item => item.Sets)
+                .SingleAsync(item => item.Id == plan.Id);
+            var request = new PlanWorkoutRequest
+            {
+                Id = workout.Id,
+                Name = "Dan A",
+                Exercises = tracked.Workouts.Single().Exercises
+                    .OrderBy(item => item.Order)
+                    .Select(item => new PlanExerciseRequest
+                    {
+                        Id = item.Id,
+                        ExerciseId = exercises[item.Order + 1].Id,
+                        Sets = [new PlanSetRequest { Id = item.Sets.Single().Id, SetType = SetType.Normal, TargetReps = 8 }],
+                    })
+                    .ToList(),
+            };
+            commands.Clear();
+            await new PlanContentSynchronizer(context).SyncWorkoutsAsync(tracked, [request], CancellationToken.None);
+            var query = Assert.Single(commands);
+            await context.SaveChangesAsync();
+            context.ChangeTracker.Clear();
+
+            Assert.Contains("[WorkoutLogExercises]", query);
+            var logged = await context.WorkoutLogExercises.OrderBy(item => item.Order).ToListAsync();
+            Assert.All(logged, row => Assert.Null(row.PlanExerciseId));
+            Assert.Equal([exercises[0].Id, exercises[1].Id], logged.Select(row => row.ExerciseId));
         }
         finally
         {

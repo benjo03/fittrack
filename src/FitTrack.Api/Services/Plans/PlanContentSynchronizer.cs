@@ -3,6 +3,7 @@ using FitTrack.Api.Constants;
 using FitTrack.Api.Data;
 using FitTrack.Api.Dtos.Plans;
 using FitTrack.Api.Entities;
+using FitTrack.Api.Entities.Enums;
 using FitTrack.Api.Exceptions;
 using Microsoft.EntityFrameworkCore;
 
@@ -68,6 +69,9 @@ public sealed class PlanContentSynchronizer(FitTrackDbContext context)
     public async Task SyncWorkoutsAsync(Plan plan, List<PlanWorkoutRequest> requests, CancellationToken cancellationToken)
     {
         var existing = plan.Workouts.ToDictionary(workout => workout.Id);
+        var previousExerciseIds = plan.Workouts
+            .SelectMany(workout => workout.Exercises)
+            .ToDictionary(item => item.Id, item => item.ExerciseId);
         var used = new HashSet<int>();
 
         for (var index = 0; index < requests.Count; index++)
@@ -80,6 +84,12 @@ public sealed class PlanContentSynchronizer(FitTrackDbContext context)
             }
 
             SyncWorkout(plan, current, request, index);
+        }
+
+        // Only the workouts of an own plan offer to write their exercises back into it.
+        if (plan.OwnerClientId is not null)
+        {
+            await UnlinkActiveWorkoutsAsync(plan, previousExerciseIds, cancellationToken);
         }
 
         var removed = plan.Workouts.Where(workout => workout.Id != 0 && !used.Contains(workout.Id)).ToList();
@@ -101,6 +111,35 @@ public sealed class PlanContentSynchronizer(FitTrackDbContext context)
         }
 
         context.PlanWorkouts.RemoveRange(removed);
+    }
+
+    // A workout in progress that still holds the replaced exercise loses its link to the plan row. Otherwise
+    // finishing it would offer to put the old exercise back, as if the client had swapped it. Finished workouts and
+    // rows the client already swapped keep their link.
+    private async Task UnlinkActiveWorkoutsAsync(
+        Plan plan,
+        Dictionary<int, int> previousExerciseIds,
+        CancellationToken cancellationToken)
+    {
+        var replacedIds = plan.Workouts
+            .SelectMany(workout => workout.Exercises)
+            .Where(item => previousExerciseIds.TryGetValue(item.Id, out var previous) && previous != item.ExerciseId)
+            .Select(item => item.Id)
+            .ToList();
+        if (replacedIds.Count == 0)
+        {
+            return;
+        }
+
+        var rows = await context.WorkoutLogExercises
+            .Where(row => row.PlanExerciseId != null
+                && replacedIds.Contains(row.PlanExerciseId.Value)
+                && row.WorkoutLog.Status == WorkoutLogStatus.InProgress)
+            .ToListAsync(cancellationToken);
+        foreach (var row in rows.Where(row => row.ExerciseId == previousExerciseIds[row.PlanExerciseId!.Value]))
+        {
+            row.PlanExerciseId = null;
+        }
     }
 
     // Writes one workout from its request. With existing == null a new workout is added, otherwise it is changed in place.

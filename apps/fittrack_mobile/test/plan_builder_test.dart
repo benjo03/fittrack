@@ -222,7 +222,7 @@ Future<void> pumpPlansScreen(
 
 Future<void> pumpEditor(
   WidgetTester tester, {
-  required FakePlanService plans,
+  required PlanStore plans,
   int? planId,
 }) async {
   await setUpScreen(tester);
@@ -744,6 +744,78 @@ void main() {
       );
     });
 
+    testWidgets('replacing an exercise keeps its position and sets', (
+      tester,
+    ) async {
+      final plans = FakePlanService()..existing = _planWithTargets();
+      await pumpEditor(tester, plans: plans, planId: 2);
+      await tapText(tester, 'Treninzi');
+
+      await replaceFirstExercise(tester, 'Mrtvo dizanje');
+      expect(find.text('Čučanj'), findsNothing);
+      await tapText(tester, 'Sačuvaj plan');
+
+      _expectReplacedExercise(plans.sent.single);
+    });
+
+    testWidgets('a client copy replaces an exercise the same way', (
+      tester,
+    ) async {
+      final plans = FakeContentStore(_planWithTargets(isContentOnly: true));
+      await pumpEditor(tester, plans: plans, planId: 2);
+
+      await replaceFirstExercise(tester, 'Mrtvo dizanje');
+      await tapText(tester, 'Sačuvaj plan');
+
+      _expectReplacedExercise(plans.sent.single);
+    });
+
+    testWidgets('an own plan replaces an exercise the same way', (
+      tester,
+    ) async {
+      final plans = FakeContentStore(_planWithTargets(isPersonal: true));
+      await pumpEditor(tester, plans: plans, planId: 2);
+      await tapText(tester, 'Treninzi');
+
+      await replaceFirstExercise(tester, 'Mrtvo dizanje');
+      await tapText(tester, 'Sačuvaj plan');
+
+      _expectReplacedExercise(plans.sent.single);
+    });
+
+    testWidgets('the same exercise or leaving the picker changes nothing', (
+      tester,
+    ) async {
+      final plans = FakePlanService()..existing = _planWithTargets();
+      await pumpEditor(tester, plans: plans, planId: 2);
+      await tapText(tester, 'Treninzi');
+
+      await replaceFirstExercise(tester, 'Čučanj');
+      await tap(tester, find.byTooltip('Izbornik vježbe').first);
+      await tapMenuItem(tester, 'Zamijeni vježbu');
+      await tap(tester, find.byIcon(Icons.arrow_back));
+      await tap(tester, find.byIcon(Icons.arrow_back));
+
+      // An unchanged plan closes without asking.
+      expect(find.text('Odbaciti unesene podatke?'), findsNothing);
+      expect(find.byType(PlanEditorPage), findsNothing);
+      expect(plans.sent, isEmpty);
+    });
+
+    testWidgets('replacing an exercise drops its server message', (
+      tester,
+    ) async {
+      final plans = _FailingPlans()..existing = _planWithOneSet();
+      await pumpEditor(tester, plans: plans, planId: 2);
+      await tapText(tester, 'Treninzi');
+      await tapText(tester, 'Sačuvaj plan');
+      expect(find.text('Odaberite vježbu.'), findsOneWidget);
+
+      await replaceFirstExercise(tester, 'Mrtvo dizanje');
+
+      expect(find.text('Odaberite vježbu.'), findsNothing);
+    });
+
     testWidgets('removing an exercise asks first', (tester) async {
       await pumpEditor(tester, plans: FakePlanService());
       await tapText(tester, 'Treninzi');
@@ -896,6 +968,97 @@ PlanDraft _planWithOneSet() => PlanDraft(
     ),
   ],
 );
+
+Future<void> replaceFirstExercise(WidgetTester tester, String name) async {
+  await tap(tester, find.byTooltip('Izbornik vježbe').first);
+  await tapMenuItem(tester, 'Zamijeni vježbu');
+  // The name can also be on the card below the picker.
+  await tester.tap(find.widgetWithText(ListTile, name));
+  await tester.pumpAndSettle();
+}
+
+PlanDraft _planWithTargets({
+  bool isPersonal = false,
+  bool isContentOnly = false,
+}) => PlanDraft(
+  id: 2,
+  name: 'Plan',
+  splitTypeId: 1,
+  durationWeeks: isPersonal ? null : 8,
+  price: isPersonal ? null : 19.5,
+  isPersonal: isPersonal,
+  isContentOnly: isContentOnly,
+  workouts: [
+    PlanWorkoutDraft(
+      id: 1,
+      name: 'Dan A',
+      exercises: [
+        PlanExerciseDraft(
+          id: 11,
+          exerciseId: 5,
+          exerciseName: 'Čučanj',
+          muscleGroupName: 'Noge',
+          imageUrl: null,
+          sets: [
+            PlanSetDraft(
+              id: 21,
+              targetReps: 6,
+              targetRepsMax: 8,
+              targetRir: 2,
+              isUnilateral: true,
+            ),
+          ],
+        ),
+        PlanExerciseDraft(
+          id: 12,
+          exerciseId: 7,
+          exerciseName: 'Potisak',
+          muscleGroupName: 'Prsa',
+          imageUrl: null,
+          sets: [PlanSetDraft(id: 22, targetReps: 10)],
+        ),
+      ],
+    ),
+  ],
+);
+
+void _expectReplacedExercise(Map<String, dynamic> sent) {
+  final workout = (sent['workouts'] as List).single as Map;
+  final exercises = (workout['exercises'] as List).cast<Map>();
+  expect(exercises.map((item) => item['id']), [11, 12]);
+  expect(exercises.map((item) => item['exerciseId']), [6, 7]);
+  expect((exercises.first['sets'] as List).single, {
+    'id': 21,
+    'setType': SetTypes.normal,
+    'targetReps': 6,
+    'targetRepsMax': 8,
+    'targetRir': 2,
+    'isUnilateral': true,
+  });
+}
+
+/// A client's own plan or the copy a trainer edits.
+class FakeContentStore implements PlanStore {
+  FakeContentStore(this.existing);
+
+  final PlanDraft existing;
+  final sent = <Map<String, dynamic>>[];
+
+  @override
+  bool get isPersonal => existing.isPersonal;
+
+  @override
+  bool get isContentOnly => existing.isContentOnly;
+
+  @override
+  Future<PlanDraft> get(int id) async => existing;
+
+  @override
+  Future<PlanDraft> update(int id, PlanDraft plan) async {
+    sent.add(plan.toJson());
+    return plan;
+  }
+}
 
 class _FailingPlans extends FakePlanService {
   @override

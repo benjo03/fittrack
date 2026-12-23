@@ -1,3 +1,4 @@
+import '../exercises/exercise.dart';
 import 'plan_limits.dart';
 import 'set_types.dart';
 
@@ -142,6 +143,17 @@ class PlanExerciseDraft {
 
   bool get isAllUnilateral =>
       sets.isNotEmpty && sets.every((set) => set.isUnilateral);
+
+  /// The same row of the plan with another exercise; the sets and their
+  /// targets stay.
+  PlanExerciseDraft replacedWith(Exercise exercise) => PlanExerciseDraft(
+    id: id,
+    exerciseId: exercise.id,
+    exerciseName: exercise.name,
+    muscleGroupName: exercise.muscleGroupName,
+    imageUrl: exercise.imageUrl,
+    sets: sets,
+  );
 
   void setAllUnilateral(bool value) {
     for (final set in sets) {

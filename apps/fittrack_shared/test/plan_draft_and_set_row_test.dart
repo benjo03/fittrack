@@ -25,6 +25,48 @@ PlanDraft validDraft() => PlanDraft(
 );
 
 void main() {
+  test('a replaced exercise keeps the row and its sets', () {
+    final row = PlanExerciseDraft(
+      id: 11,
+      exerciseId: 5,
+      exerciseName: 'Čučanj',
+      muscleGroupName: 'Noge',
+      imageUrl: null,
+      sets: [
+        PlanSetDraft(
+          id: 21,
+          targetReps: 6,
+          targetRepsMax: 8,
+          targetRir: 2,
+          isUnilateral: true,
+        ),
+      ],
+    );
+
+    final replaced = row.replacedWith(
+      const Exercise(
+        id: 6,
+        name: 'Mrtvo dizanje',
+        muscleGroupId: 2,
+        muscleGroupName: 'Leđa',
+        equipmentTypeId: 1,
+        equipmentTypeName: 'Šipka',
+        description: null,
+        imageUrl: '/exercises/6/image',
+        isCustom: false,
+        canEdit: false,
+        planUsageCount: 0,
+      ),
+    );
+
+    expect(replaced.id, 11);
+    expect(replaced.exerciseId, 6);
+    expect(replaced.exerciseName, 'Mrtvo dizanje');
+    expect(replaced.muscleGroupName, 'Leđa');
+    expect(replaced.imageUrl, '/exercises/6/image');
+    expect(replaced.sets.single.toJson(), row.sets.single.toJson());
+  });
+
   group('plan draft validator', () {
     test('a valid draft has no errors', () {
       expect(PlanDraftValidator.validate(validDraft()), isEmpty);
