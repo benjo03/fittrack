@@ -4,8 +4,8 @@ import 'package:fittrack_shared/fittrack_shared.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'client_plans_screen.dart';
+import 'dashboard_screen.dart';
 import 'exercises_screen.dart';
-import 'home_screen.dart';
 import 'news_screen.dart';
 import 'reference_data_labels.dart';
 import 'reference_data_screen.dart';
@@ -46,6 +46,7 @@ class _HomeShellState extends State<HomeShell> {
   // One service for all exercise screens, so loaded images are cached once.
   late final _exercises = ExerciseService(widget.client);
 
+  late final _dashboard = DashboardService(widget.client);
   late final _news = NewsService(widget.client);
   late final _verifications = TrainerVerificationService(widget.client);
   late final _users = AdminUserService(widget.client);
@@ -73,7 +74,7 @@ class _HomeShellState extends State<HomeShell> {
     _Destination(
       title: 'Početna',
       icon: Icons.home_outlined,
-      build: () => const HomeScreen(),
+      build: () => DashboardScreen(service: _dashboard),
     ),
     _Destination(
       title: 'Verifikacija trenera',

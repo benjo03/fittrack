@@ -2,6 +2,7 @@ using System.Text.Json.Serialization;
 using FitTrack.Api.Constants;
 using FitTrack.Api.Services.Auth;
 using FitTrack.Api.Services.CurrentUser;
+using FitTrack.Api.Services.Dashboard;
 using FitTrack.Api.Services.Exercises;
 using FitTrack.Api.Services.Health;
 using FitTrack.Api.Hubs;
@@ -57,6 +58,7 @@ public static class ApiRegistration
         services.AddFitTrackWorkouts();
         services.AddFitTrackProgress();
         services.AddFitTrackHealth();
+        services.AddFitTrackDashboard();
         services.AddSignalR()
             .AddJsonProtocol(options =>
                 options.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter(namingPolicy: null, allowIntegerValues: false)));

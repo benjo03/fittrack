@@ -19,6 +19,8 @@ export 'src/client_plans/client_plan_service.dart';
 export 'src/constants/app_roles.dart';
 export 'src/constants/genders.dart';
 export 'src/constants/trainer_verification_statuses.dart';
+export 'src/dashboard/dashboard.dart';
+export 'src/dashboard/dashboard_service.dart';
 export 'src/exercises/exercise.dart';
 export 'src/exercises/exercise_service.dart';
 export 'src/exercises/image_formats.dart';
