@@ -1,4 +1,5 @@
 using FitTrack.Api.Data;
+using FitTrack.Api.Entities;
 using FitTrack.Api.Entities.Enums;
 
 namespace FitTrack.Api.Services.Payments;
@@ -13,8 +14,11 @@ public static class PaymentQueries
             .Where(payment => payment.Status == PaymentStatus.Completed)
             .Select(payment => payment.ClientPlanId);
 
-    public static IQueryable<int> PaidOrRefundedClientPlanIds(FitTrackDbContext context) =>
+    // Money that was paid, whether or not some of it was given back later.
+    public static IQueryable<Payment> PaidPayments(FitTrackDbContext context) =>
         context.Payments
-            .Where(payment => payment.Status == PaymentStatus.Completed || payment.Status == PaymentStatus.Refunded)
-            .Select(payment => payment.ClientPlanId);
+            .Where(payment => payment.Status == PaymentStatus.Completed || payment.Status == PaymentStatus.Refunded);
+
+    public static IQueryable<int> PaidOrRefundedClientPlanIds(FitTrackDbContext context) =>
+        PaidPayments(context).Select(payment => payment.ClientPlanId);
 }

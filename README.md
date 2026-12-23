@@ -88,6 +88,8 @@ flutter build windows --release --dart-define=API_BASE_URL=http://localhost:5000
 
 Rezultat: `apps/fittrack_desktop/build/windows/x64/runner/Release/`
 
+Prvi Windows build zahtijeva internet: paket `printing` (PDF izvještaji) tada preuzima biblioteku PDFium s GitHuba.
+
 ### Mobilna (Android emulator)
 
 ```bash

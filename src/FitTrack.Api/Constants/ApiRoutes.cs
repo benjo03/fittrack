@@ -27,4 +27,5 @@ public static class ApiRoutes
     public const string Recommendations = "/recommendations";
     public const string Progress = "/progress";
     public const string Dashboard = "/dashboard";
+    public const string Reports = "/reports";
 }

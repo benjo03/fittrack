@@ -3,6 +3,7 @@ using FitTrack.Api.Data;
 using FitTrack.Api.Dtos.Dashboard;
 using FitTrack.Api.Entities;
 using FitTrack.Api.Entities.Enums;
+using FitTrack.Api.Services.Payments;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 
@@ -41,7 +42,7 @@ public sealed class DashboardService(FitTrackDbContext context, IMemoryCache cac
         var now = DateTime.UtcNow;
         var firstMonth = new DateTime(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Utc).AddMonths(1 - months);
 
-        var totalRevenue = await PaidPayments()
+        var totalRevenue = await PaymentQueries.PaidPayments(context)
             .SumAsync(payment => payment.Amount - payment.RefundedAmount, cancellationToken);
         var activePlans = await context.ClientPlans
             .CountAsync(clientPlan => clientPlan.Status == ClientPlanStatus.Confirmed, cancellationToken);
@@ -54,7 +55,7 @@ public sealed class DashboardService(FitTrackDbContext context, IMemoryCache cac
         var clients = await context.Users
             .CountAsync(user => user.IsActive && user.Role.Name == AppRoles.Client, cancellationToken);
 
-        var inPeriod = PaidPayments().Where(payment => payment.PaidAt >= firstMonth);
+        var inPeriod = PaymentQueries.PaidPayments(context).Where(payment => payment.PaidAt >= firstMonth);
 
         return new DashboardResponse(
             totalRevenue,
@@ -65,9 +66,6 @@ public sealed class DashboardService(FitTrackDbContext context, IMemoryCache cac
             await TopTrainersAsync(inPeriod, cancellationToken),
             now);
     }
-
-    private IQueryable<Payment> PaidPayments() => context.Payments
-        .Where(payment => payment.Status == PaymentStatus.Completed || payment.Status == PaymentStatus.Refunded);
 
     // One row per month of the period, also for the months without revenue.
     private static async Task<IReadOnlyList<MonthlyRevenueResponse>> MonthlyRevenueAsync(

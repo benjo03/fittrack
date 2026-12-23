@@ -9,6 +9,7 @@ import 'exercises_screen.dart';
 import 'news_screen.dart';
 import 'reference_data_labels.dart';
 import 'reference_data_screen.dart';
+import 'reports_screen.dart';
 import 'trainer_verifications_screen.dart';
 import 'users_screen.dart';
 
@@ -48,6 +49,7 @@ class _HomeShellState extends State<HomeShell> {
 
   late final _dashboard = DashboardService(widget.client);
   late final _news = NewsService(widget.client);
+  late final _reports = ReportService(widget.client);
   late final _verifications = TrainerVerificationService(widget.client);
   late final _users = AdminUserService(widget.client);
   late final _clientPlans = ClientPlanService(widget.client);
@@ -59,7 +61,7 @@ class _HomeShellState extends State<HomeShell> {
     ),
   );
 
-  static const _verificationsIndex = 1;
+  static const _verificationsIndex = 2;
 
   Widget _exercisesScreen({int? muscleGroupId, int? equipmentTypeId}) =>
       ExercisesScreen(
@@ -75,6 +77,11 @@ class _HomeShellState extends State<HomeShell> {
       title: 'Početna',
       icon: Icons.home_outlined,
       build: () => DashboardScreen(service: _dashboard),
+    ),
+    _Destination(
+      title: 'Izvještaji',
+      icon: Icons.picture_as_pdf_outlined,
+      build: () => ReportsScreen(service: _reports, users: _users),
     ),
     _Destination(
       title: 'Verifikacija trenera',
