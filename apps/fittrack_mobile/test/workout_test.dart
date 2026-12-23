@@ -3,6 +3,7 @@ import 'package:fittrack_mobile/screens/client_home_screen.dart';
 import 'package:fittrack_mobile/screens/custom_exercise_page.dart';
 import 'package:fittrack_mobile/screens/workout_start_page.dart';
 import 'package:fittrack_shared/fittrack_shared.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -10,20 +11,26 @@ import 'progress_fakes.dart';
 import 'workout_fakes.dart';
 
 class ActiveHost {
-  ActiveHost({Workout? workout})
-    : service = FakeWorkoutService(current: workout ?? makeWorkout());
+  ActiveHost({Workout? workout, MemoryRestTimerPreference? preference})
+    : service = FakeWorkoutService(current: workout ?? makeWorkout()),
+      preference = preference ?? MemoryRestTimerPreference();
 
   final FakeWorkoutService service;
+  final MemoryRestTimerPreference preference;
   final exercises = FakeWorkoutExercises();
   String? closedWith;
   bool closed = false;
 }
 
-Future<ActiveHost> pumpActive(WidgetTester tester, {Workout? workout}) async {
+Future<ActiveHost> pumpActive(
+  WidgetTester tester, {
+  Workout? workout,
+  MemoryRestTimerPreference? preference,
+}) async {
   tester.view.physicalSize = const Size(800, 2400);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  final host = ActiveHost(workout: workout);
+  final host = ActiveHost(workout: workout, preference: preference);
   await tester.pumpWidget(
     workoutApp(
       Builder(
@@ -39,6 +46,7 @@ Future<ActiveHost> pumpActive(WidgetTester tester, {Workout? workout}) async {
                       exercises: host.exercises,
                       muscleGroups: FakeOptions(),
                       equipmentTypes: FakeOptions(),
+                      restTimerPreference: host.preference,
                     ),
                   ),
                 );
@@ -61,6 +69,27 @@ Future<void> type(WidgetTester tester, Finder finder, String text) async {
   await tester.pump();
   await tester.enterText(finder, text);
   await tester.pump();
+}
+
+List<String> recordBuzzes(WidgetTester tester) {
+  final buzzes = <String>[];
+  final messenger = tester.binding.defaultBinaryMessenger;
+  messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+    if (call.method == 'HapticFeedback.vibrate') {
+      buzzes.add(call.method);
+    }
+    return null;
+  });
+  addTearDown(
+    () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+  );
+  return buzzes;
+}
+
+Future<void> completeFirstSet(WidgetTester tester) async {
+  await type(tester, find.byType(TextField).at(1), '8');
+  await tester.tap(find.byType(Checkbox));
+  await tester.pumpAndSettle();
 }
 
 void main() {
@@ -104,7 +133,10 @@ void main() {
 
   testWidgets('completing a set saves the typed values first, then completes '
       'it, then starts the rest timer', (tester) async {
-    final host = await pumpActive(tester);
+    final host = await pumpActive(
+      tester,
+      preference: MemoryRestTimerPreference(isEnabled: true),
+    );
 
     final fields = find.byType(TextField);
     await type(tester, fields.at(0), '62,5');
@@ -130,6 +162,88 @@ void main() {
 
     await tester.tap(find.text('Preskoči'));
     await tester.pump();
+  });
+
+  testWidgets('by default completing a set starts no rest timer and does not '
+      'buzz', (tester) async {
+    final buzzes = recordBuzzes(tester);
+    await pumpActive(tester);
+
+    await completeFirstSet(tester);
+    await tester.pump(const Duration(minutes: 4));
+
+    expect(find.textContaining('Odmor:'), findsNothing);
+    expect(find.text('Tajmer odmora isključen'), findsOneWidget);
+    expect(find.byType(DropdownButton<int>), findsNothing);
+    expect(buzzes, isEmpty);
+  });
+
+  testWidgets('the switch and the duration are still set after the page is '
+      'opened again', (tester) async {
+    final host = await pumpActive(tester);
+
+    await tester.tap(find.byType(Switch));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(DropdownButton<int>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('180 s').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Nazad'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('otvori'));
+    await tester.pumpAndSettle();
+
+    expect(host.preference.isEnabled, isTrue);
+    expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
+    expect(
+      tester
+          .widget<DropdownButton<int>>(find.byType(DropdownButton<int>))
+          .value,
+      180,
+    );
+  });
+
+  testWidgets('switching the timer off during a rest stops it', (tester) async {
+    final host = await pumpActive(
+      tester,
+      preference: MemoryRestTimerPreference(isEnabled: true, seconds: 60),
+    );
+    await completeFirstSet(tester);
+    expect(find.textContaining('Odmor: '), findsOneWidget);
+
+    await tester.tap(find.byType(Switch));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Odmor: '), findsNothing);
+    expect(host.preference.isEnabled, isFalse);
+  });
+
+  testWidgets('a preference that cannot be read leaves the timer off and says '
+      'so', (tester) async {
+    await pumpActive(
+      tester,
+      preference: MemoryRestTimerPreference(isEnabled: true)
+        ..failsToRead = true,
+    );
+
+    expect(find.text('Postavku tajmera nije moguće učitati.'), findsOneWidget);
+    expect(tester.widget<Switch>(find.byType(Switch)).value, isFalse);
+    expect(tester.widget<Switch>(find.byType(Switch)).onChanged, isNotNull);
+  });
+
+  testWidgets('a preference that cannot be saved still applies and says so', (
+    tester,
+  ) async {
+    await pumpActive(
+      tester,
+      preference: MemoryRestTimerPreference()..failsToWrite = true,
+    );
+
+    await tester.tap(find.byType(Switch));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Postavku tajmera nije moguće sačuvati.'), findsOneWidget);
+    expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
   });
 
   testWidgets('weight 0 is allowed', (tester) async {
@@ -501,7 +615,10 @@ void main() {
   });
 
   testWidgets('the rest timer length can be chosen', (tester) async {
-    await pumpActive(tester);
+    await pumpActive(
+      tester,
+      preference: MemoryRestTimerPreference(isEnabled: true),
+    );
 
     await tester.tap(find.text('90 s'));
     await tester.pumpAndSettle();

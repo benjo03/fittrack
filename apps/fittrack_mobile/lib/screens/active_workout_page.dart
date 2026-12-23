@@ -20,6 +20,7 @@ class ActiveWorkoutPage extends StatefulWidget {
     required this.exercises,
     required this.muscleGroups,
     required this.equipmentTypes,
+    this.restTimerPreference = const SecureRestTimerPreference(),
   });
 
   final Workout workout;
@@ -27,6 +28,7 @@ class ActiveWorkoutPage extends StatefulWidget {
   final ExerciseService exercises;
   final ReferenceDataService muscleGroups;
   final ReferenceDataService equipmentTypes;
+  final RestTimerPreference restTimerPreference;
 
   @override
   State<ActiveWorkoutPage> createState() => _ActiveWorkoutPageState();
@@ -40,6 +42,7 @@ class _ActiveWorkoutPageState extends State<ActiveWorkoutPage> {
   late Workout _workout = widget.workout;
   late List<WorkoutExercise> _exercises = widget.workout.exercises;
   final _restTimer = RestTimerController();
+  bool _isLoadingRestTimer = true;
   late final Timer _ticker;
   Duration _elapsed = Duration.zero;
   bool _isBusy = false;
@@ -51,6 +54,44 @@ class _ActiveWorkoutPageState extends State<ActiveWorkoutPage> {
     _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
       setState(_updateElapsed);
     });
+    _loadRestTimer();
+  }
+
+  Future<void> _loadRestTimer() async {
+    try {
+      final settings = await widget.restTimerPreference.read();
+      if (mounted) {
+        _restTimer
+          ..seconds = settings.seconds
+          ..isEnabled = settings.isEnabled;
+      }
+    } on RestTimerPreferenceException {
+      _showMessage('Postavku tajmera nije moguće učitati.');
+    } finally {
+      if (mounted) {
+        setState(() => _isLoadingRestTimer = false);
+      }
+    }
+  }
+
+  void _setRestTimerEnabled(bool isEnabled) {
+    _restTimer.isEnabled = isEnabled;
+    _saveRestTimer(widget.restTimerPreference.writeEnabled(isEnabled));
+  }
+
+  void _setRestSeconds(int seconds) {
+    _restTimer.seconds = seconds;
+    _saveRestTimer(widget.restTimerPreference.writeSeconds(seconds));
+  }
+
+  /// The new choice already applies on this page; a failure only means it will
+  /// not be remembered.
+  Future<void> _saveRestTimer(Future<void> write) async {
+    try {
+      await write;
+    } on RestTimerPreferenceException {
+      _showMessage('Postavku tajmera nije moguće sačuvati.');
+    }
   }
 
   @override
@@ -84,6 +125,9 @@ class _ActiveWorkoutPageState extends State<ActiveWorkoutPage> {
   }
 
   void _showMessage(String message) {
+    if (!mounted) {
+      return;
+    }
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(message)));
@@ -211,11 +255,8 @@ class _ActiveWorkoutPageState extends State<ActiveWorkoutPage> {
       return;
     }
     if (await _run(
-      () => widget.service.swapExercise(
-        _workout.id,
-        current.id,
-        replacement.id,
-      ),
+      () =>
+          widget.service.swapExercise(_workout.id, current.id, replacement.id),
     )) {
       _showMessage('Vježba je zamijenjena: ${replacement.name}.');
     }
@@ -345,7 +386,12 @@ class _ActiveWorkoutPageState extends State<ActiveWorkoutPage> {
           children: [
             _buildSummary(theme, canFinish),
             Expanded(child: _buildList()),
-            RestTimerBar(controller: _restTimer),
+            RestTimerBar(
+              controller: _restTimer,
+              isLoading: _isLoadingRestTimer,
+              onEnabledChanged: _setRestTimerEnabled,
+              onSecondsChanged: _setRestSeconds,
+            ),
           ],
         ),
       ),

@@ -317,6 +317,34 @@ class FakeWorkoutService extends WorkoutService {
   }
 }
 
+class MemoryRestTimerPreference implements RestTimerPreference {
+  MemoryRestTimerPreference({
+    this.isEnabled = false,
+    this.seconds = RestTimerPreference.defaultSeconds,
+  });
+
+  bool isEnabled;
+  int seconds;
+  bool failsToRead = false;
+  bool failsToWrite = false;
+
+  static const _failure = RestTimerPreferenceException(
+    FormatException('broken'),
+  );
+
+  @override
+  Future<RestTimerSettings> read() async =>
+      failsToRead ? throw _failure : (isEnabled: isEnabled, seconds: seconds);
+
+  @override
+  Future<void> writeEnabled(bool value) async =>
+      failsToWrite ? throw _failure : isEnabled = value;
+
+  @override
+  Future<void> writeSeconds(int value) async =>
+      failsToWrite ? throw _failure : seconds = value;
+}
+
 class FakeWorkoutExercises extends ExerciseService {
   FakeWorkoutExercises() : super(workoutClient);
 

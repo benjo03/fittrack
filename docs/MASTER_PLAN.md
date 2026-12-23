@@ -332,7 +332,7 @@ Includes the base of should-have 1 (StartedAt/EndedAt, statuses, one active work
 **5.2a Optional rest timer** (0.25 day, added 2026-12-23, to be done before Phase 9)
 - Goal: the rest timer runs only for a client who wants it.
 - Backend: none.
-- Mobile: a switch on the active workout screen turns the local rest timer from 5.2 on or off, default off. The choice is stored on the device only, in the existing local storage (`flutter_secure_storage`, already used by `fittrack_shared`); no server change and no new package. When off there is no timer and no haptic buzz; when on, the choices (60, 90, 120, 180 s, default 90) work as in 5.2.
+- Mobile: a switch on the active workout screen turns the local rest timer from 5.2 on or off, default off. The choice is stored on the device only, in the existing local storage (`flutter_secure_storage`, already used by `fittrack_shared`); no server change and no new package. When off there is no timer and no haptic buzz; when on, the choices (60, 90, 120, 180 s, default 90) work as in 5.2 (added at approval: the chosen duration is also saved on the device; invalid stored values fall back to 90 s).
 - Checklist: H
 - Done when: a new install shows no rest timer after a completed set; after the switch is turned on the timer works and the switch is still on after an app restart.
 - Verify: tests that the switch is off by default, that it persists across restarts, and that the timer and buzz happen only when it is on; manual AVD run.

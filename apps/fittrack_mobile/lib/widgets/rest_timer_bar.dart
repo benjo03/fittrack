@@ -1,21 +1,21 @@
 import 'dart:async';
 
+import 'package:fittrack_shared/fittrack_shared.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The rest timer of an active workout. It is local: it runs only while the
-/// workout page is open and sends no notification. It starts after a set is
-/// completed and buzzes once when it reaches zero.
+/// workout page is open and sends no notification. While it is switched on it
+/// starts after a set is completed and buzzes once when it reaches zero.
 class RestTimerController extends ChangeNotifier {
-  static const choices = [60, 90, 120, 180];
-  static const defaultSeconds = 90;
-
-  int _seconds = defaultSeconds;
+  bool _isEnabled = false;
+  int _seconds = RestTimerPreference.defaultSeconds;
   DateTime? _endsAt;
   Timer? _ticker;
 
   /// The length of the next rest, in seconds.
   int get seconds => _seconds;
+  bool get isEnabled => _isEnabled;
   bool get isRunning => _endsAt != null;
 
   int get remainingSeconds {
@@ -32,7 +32,19 @@ class RestTimerController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Switching the timer off also stops a running rest, without a buzz.
+  set isEnabled(bool value) {
+    _isEnabled = value;
+    if (!value) {
+      _stop();
+    }
+    notifyListeners();
+  }
+
   void start() {
+    if (!_isEnabled) {
+      return;
+    }
     _ticker?.cancel();
     _endsAt = DateTime.now().toUtc().add(Duration(seconds: _seconds));
     _ticker = Timer.periodic(const Duration(milliseconds: 250), (_) => _tick());
@@ -67,11 +79,23 @@ class RestTimerController extends ChangeNotifier {
   }
 }
 
-/// Shows the countdown while the rest runs and the length of the rest choice.
+/// The switch of the rest timer and, while it is on, the countdown of the rest
+/// or the choice of its length.
 class RestTimerBar extends StatelessWidget {
-  const RestTimerBar({super.key, required this.controller});
+  const RestTimerBar({
+    super.key,
+    required this.controller,
+    required this.isLoading,
+    required this.onEnabledChanged,
+    required this.onSecondsChanged,
+  });
 
   final RestTimerController controller;
+
+  /// True until the stored choice is read; the switch is disabled meanwhile.
+  final bool isLoading;
+  final ValueChanged<bool> onEnabledChanged;
+  final ValueChanged<int> onSecondsChanged;
 
   static String format(int seconds) =>
       '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
@@ -99,7 +123,9 @@ class RestTimerBar extends StatelessWidget {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      isRunning
+                      !controller.isEnabled
+                          ? 'Tajmer odmora isključen'
+                          : isRunning
                           ? 'Odmor: ${format(controller.remainingSeconds)}'
                           : 'Odmor nakon serije',
                       style: theme.textTheme.titleMedium,
@@ -110,23 +136,33 @@ class RestTimerBar extends StatelessWidget {
                       onPressed: controller.skip,
                       child: const Text('Preskoči'),
                     )
-                  else
+                  else if (controller.isEnabled)
                     DropdownButton<int>(
                       value: controller.seconds,
                       underline: const SizedBox.shrink(),
                       onChanged: (value) {
                         if (value != null) {
-                          controller.seconds = value;
+                          onSecondsChanged(value);
                         }
                       },
                       items: [
-                        for (final value in RestTimerController.choices)
+                        for (final value in RestTimerPreference.choices)
                           DropdownMenuItem(
                             value: value,
                             child: Text('$value s'),
                           ),
                       ],
                     ),
+                  const SizedBox(width: 8),
+                  Tooltip(
+                    message: isLoading
+                        ? 'Postavka se učitava.'
+                        : 'Tajmer odmora',
+                    child: Switch(
+                      value: controller.isEnabled,
+                      onChanged: isLoading ? null : onEnabledChanged,
+                    ),
+                  ),
                 ],
               ),
             ),

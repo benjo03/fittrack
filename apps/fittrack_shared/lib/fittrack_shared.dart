@@ -88,6 +88,7 @@ export 'src/widgets/reason_dialog.dart';
 export 'src/widgets/server_form.dart';
 export 'src/widgets/set_row.dart';
 export 'src/widgets/user_avatar.dart';
+export 'src/workouts/rest_timer_preference.dart';
 export 'src/workouts/workout.dart';
 export 'src/workouts/workout_history.dart';
 export 'src/workouts/workout_service.dart';

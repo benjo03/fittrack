@@ -1,4 +1,5 @@
 import 'package:fittrack_mobile/widgets/rest_timer_bar.dart';
+import 'package:fittrack_shared/fittrack_shared.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -18,7 +19,9 @@ void main() {
       () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(SystemChannels.platform, null),
     );
-    final controller = RestTimerController()..seconds = 1;
+    final controller = RestTimerController()
+      ..isEnabled = true
+      ..seconds = 1;
     addTearDown(controller.dispose);
 
     expect(controller.isRunning, isFalse);
@@ -32,16 +35,38 @@ void main() {
     expect(buzzes, hasLength(1));
   });
 
-  test('the default is 90 seconds with four choices', () {
+  test('the default is off, 90 seconds with four choices', () {
     final controller = RestTimerController();
     addTearDown(controller.dispose);
 
+    expect(controller.isEnabled, isFalse);
     expect(controller.seconds, 90);
-    expect(RestTimerController.choices, [60, 90, 120, 180]);
+    expect(RestTimerPreference.choices, [60, 90, 120, 180]);
+  });
+
+  test('a switched off timer does not start', () {
+    final controller = RestTimerController()..start();
+    addTearDown(controller.dispose);
+
+    expect(controller.isRunning, isFalse);
+  });
+
+  test('switching off stops the running rest', () {
+    final controller = RestTimerController()
+      ..isEnabled = true
+      ..start();
+    addTearDown(controller.dispose);
+
+    controller.isEnabled = false;
+
+    expect(controller.isRunning, isFalse);
+    expect(controller.remainingSeconds, 0);
   });
 
   test('skip stops the rest without a buzz', () {
-    final controller = RestTimerController()..start();
+    final controller = RestTimerController()
+      ..isEnabled = true
+      ..start();
     addTearDown(controller.dispose);
 
     controller.skip();
