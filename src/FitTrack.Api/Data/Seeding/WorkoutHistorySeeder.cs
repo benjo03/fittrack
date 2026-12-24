@@ -17,16 +17,40 @@ public static class WorkoutHistorySeeder
     private const int DurationMinutes = 60;
     private const int SetsPerExercise = 3;
     private const int Reps = 8;
+    private const decimal WarmUpShare = 0.5m;
 
-    private sealed record DemoExercise(string ImageKey, decimal StartWeightKg, decimal WeeklyStepKg);
+    private sealed record DemoExercise(
+        string ImageKey,
+        decimal StartWeightKg,
+        decimal WeeklyStepKg,
+        bool HasWarmUp = false,
+        bool IsUnilateral = false);
 
     private sealed record DemoWorkout(string Name, int DaysIntoWeek, DemoExercise[] Exercises);
 
     private static readonly DemoWorkout[] Week =
     [
-        new("Grudi i triceps", 0, [new("barbell-bench-press", 60m, 2.5m), new("dumbbell-bench-press", 22m, 1m), new("lying-ez-bar-press", 25m, 1.25m)]),
-        new("Leđa i biceps", 2, [new("deadlift", 90m, 5m), new("barbell-row", 50m, 2.5m), new("barbell-curl", 25m, 1.25m)]),
-        new("Noge i ramena", 4, [new("barbell-squat", 70m, 5m), new("leg-press", 120m, 10m), new("seated-dumbbell-press", 16m, 1m)]),
+        new("Grudi i triceps", 0,
+        [
+            new("barbell-bench-press", 60m, 2.5m, HasWarmUp: true),
+            new("dumbbell-bench-press", 22m, 1m),
+            new("lying-ez-bar-press", 25m, 1.25m),
+            new("dumbbell-side-bend", 14m, 1m, IsUnilateral: true),
+        ]),
+        new("Leđa i biceps", 2,
+        [
+            new("deadlift", 90m, 5m, HasWarmUp: true),
+            new("barbell-row", 50m, 2.5m),
+            new("barbell-curl", 25m, 1.25m),
+            new("one-arm-dumbbell-row", 24m, 1m, IsUnilateral: true),
+        ]),
+        new("Noge i ramena", 4,
+        [
+            new("barbell-squat", 70m, 5m, HasWarmUp: true),
+            new("leg-press", 120m, 10m),
+            new("seated-dumbbell-press", 16m, 1m),
+            new("bulgarian-split-squat", 12m, 1m, IsUnilateral: true),
+        ]),
     ];
 
     // The last workout is yesterday, so seeded data never looks older than the account.
@@ -102,15 +126,25 @@ public static class WorkoutHistorySeeder
     private static string NameOf(DemoExercise exercise) =>
         SeedCatalog.Exercises.Single(seed => seed.ImageKey == exercise.ImageKey).Name;
 
-    private static List<WorkoutSet> Sets(DemoExercise exercise, int week, DateTime startedAt) =>
-        Enumerable.Range(0, SetsPerExercise)
-            .Select(order => new WorkoutSet
+    private static List<WorkoutSet> Sets(DemoExercise exercise, int week, DateTime startedAt)
+    {
+        var weight = exercise.StartWeightKg + week * exercise.WeeklyStepKg;
+        List<SetType> types = exercise.HasWarmUp ? [SetType.WarmUp] : [];
+        types.AddRange(Enumerable.Repeat(SetType.Normal, SetsPerExercise));
+
+        return types
+            .Select((type, order) => new WorkoutSet
             {
                 Order = order,
-                SetType = SetType.Normal,
-                WeightKg = exercise.StartWeightKg + week * exercise.WeeklyStepKg,
-                Reps = Reps,
+                SetType = type,
+                WeightKg = type == SetType.WarmUp ? weight * WarmUpShare : weight,
+                Reps = exercise.IsUnilateral ? null : Reps,
+                IsUnilateral = exercise.IsUnilateral,
+                RepsLeft = exercise.IsUnilateral ? Reps : null,
+                // One rep less on the right, so that the two sides can be told apart.
+                RepsRight = exercise.IsUnilateral ? Reps - 1 : null,
                 CompletedAt = startedAt.AddMinutes(order + 1),
             })
             .ToList();
+    }
 }

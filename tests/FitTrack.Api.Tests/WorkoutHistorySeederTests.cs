@@ -68,9 +68,17 @@ public sealed class WorkoutHistorySeederTests
             {
                 Assert.Equal(clientId, log.UserId);
                 Assert.Equal(WorkoutLogStatus.Completed, log.Status);
-                Assert.Equal(3, log.Exercises.Count);
+                Assert.Equal(4, log.Exercises.Count);
                 Assert.All(log.Exercises.SelectMany(exercise => exercise.Sets), set => Assert.NotNull(set.CompletedAt));
+                Assert.Single(log.Exercises.SelectMany(exercise => exercise.Sets), set => set.SetType == SetType.WarmUp);
+                Assert.Single(log.Exercises, exercise => exercise.Sets.All(set => set.IsUnilateral));
             });
+            // The rule of CK_WorkoutSets_Unilateral, which this in-memory database does not enforce itself.
+            Assert.All(
+                logs.SelectMany(log => log.Exercises).SelectMany(exercise => exercise.Sets),
+                set => Assert.True(set.IsUnilateral
+                    ? set.Reps == null && set.RepsLeft >= 1 && set.RepsRight >= 1
+                    : set.Reps >= 1 && set.RepsLeft == null && set.RepsRight == null));
             Assert.Equal(DateTime.UtcNow.Date.AddDays(-1), logs.Max(log => log.StartedAt).Date);
 
             var changes = await context.WorkoutLogStatusChanges.ToListAsync();
@@ -106,7 +114,7 @@ public sealed class WorkoutHistorySeederTests
         await using var app = await StartAsync();
         await app.WithDbAsync(async context =>
         {
-            var legDay = new[] { "barbell-squat", "leg-press", "seated-dumbbell-press" };
+            var legDay = new[] { "barbell-squat", "leg-press", "seated-dumbbell-press", "bulgarian-split-squat" };
             var names = SeedCatalog.Exercises.Where(seed => legDay.Contains(seed.ImageKey)).Select(seed => seed.Name).ToList();
             foreach (var exercise in await context.Exercises.Where(exercise => names.Contains(exercise.Name)).ToListAsync())
             {

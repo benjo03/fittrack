@@ -18,6 +18,7 @@ class WorkoutNumberField extends StatefulWidget {
     this.hint,
     this.label,
     this.hasError = false,
+    this.focusRequest = 0,
   });
 
   final String initialText;
@@ -32,6 +33,9 @@ class WorkoutNumberField extends StatefulWidget {
   final String? label;
   final bool hasError;
 
+  /// Raising this number moves the focus to the field.
+  final int focusRequest;
+
   @override
   State<WorkoutNumberField> createState() => _WorkoutNumberFieldState();
 }
@@ -44,6 +48,23 @@ class _WorkoutNumberFieldState extends State<WorkoutNumberField> {
   void initState() {
     super.initState();
     _focus.addListener(_onFocusChanged);
+  }
+
+  /// Takes over a value the screen filled in, and a request for the focus.
+  @override
+  void didUpdateWidget(WorkoutNumberField oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.initialText != oldWidget.initialText &&
+        widget.initialText != _controller.text) {
+      _controller.text = widget.initialText;
+    }
+    if (widget.focusRequest != oldWidget.focusRequest) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          _focus.requestFocus();
+        }
+      });
+    }
   }
 
   @override

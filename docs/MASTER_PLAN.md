@@ -473,6 +473,8 @@ Mobile, client app only. While a workout is in progress, a bar above the bottom 
 - Mobile: "Prošli put" next to each set.
 - Pre-filled hints: when a set row is added for an exercise the client has done before, weight and reps from the matching set of the last session are shown as translucent hint values. Set N gets the previous set N; extra sets get the last previous set; warm-up sets match warm-up sets by `SetType`; bodyweight exercises show no weight; unilateral handling as in 9.2. Marking the set as done accepts the hint and turns it into normal text; typing replaces it. Nothing is pre-filled the first time an exercise is done.
 - Weight sanity check: when a set is saved with a weight far above or below the average of the same exercise in the last 3 sessions (threshold as a named constant, about 50%), ask "Jesi li siguran da je ovo ispravna težina?" with "Potvrdi" and "Ispravi". It never blocks, needs at least 2 previous sessions, and skips bodyweight exercises and the first time.
+- Note, changed at approval: "Dodaj seriju" keeps copying the previous set of the current workout; hints show on empty rows only.
+- Note, changed after review (approved 2026-12-24): no "Prošli put" line under the rows; the translucent hints in the fields are the only display of last time.
 - Checklist: D (no N+1)
 - Verify: query log shows one query.
 

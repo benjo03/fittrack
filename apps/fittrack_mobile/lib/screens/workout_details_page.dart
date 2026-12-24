@@ -264,9 +264,12 @@ class _WorkoutDetailsPageState extends State<WorkoutDetailsPage> {
       if (!set.isCompleted) 'nije završena',
     ].join(' · ');
 
-    final reps = set.isUnilateral
-        ? 'L ${set.repsLeft} / D ${set.repsRight}'
-        : set.reps?.toString();
+    final reps = WorkoutFormat.reps(
+      reps: set.reps,
+      isUnilateral: set.isUnilateral,
+      left: set.repsLeft,
+      right: set.repsRight,
+    );
 
     return ListTile(
       contentPadding: EdgeInsets.zero,

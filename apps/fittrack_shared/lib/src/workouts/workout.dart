@@ -1,5 +1,6 @@
 import '../api/api_exception.dart';
 import '../formatting/date_format.dart';
+import 'previous_performance.dart';
 
 /// The statuses of a logged workout, equal to the API's `WorkoutLogStatus`.
 abstract final class WorkoutStatuses {
@@ -122,6 +123,7 @@ class WorkoutExercise {
     required this.order,
     required this.sets,
     required this.targets,
+    this.previous,
   });
 
   factory WorkoutExercise.fromJson(Map<String, dynamic> json) => switch (json) {
@@ -149,6 +151,11 @@ class WorkoutExercise {
             .cast<Map<String, dynamic>>()
             .map(PlanTarget.fromJson)
             .toList(),
+        previous: json['previous'] is Map<String, dynamic>
+            ? PreviousPerformance.fromJson(
+                json['previous'] as Map<String, dynamic>,
+              )
+            : null,
       ),
     _ => throw const ApiException(ApiException.genericMessage),
   };
@@ -162,6 +169,9 @@ class WorkoutExercise {
   final int order;
   final List<WorkoutSet> sets;
   final List<PlanTarget> targets;
+
+  /// Null when the exercise was never done before, and on a finished workout.
+  final PreviousPerformance? previous;
 
   /// The target of the set at [index], or null when the plan has none for it.
   PlanTarget? targetFor(int index) =>

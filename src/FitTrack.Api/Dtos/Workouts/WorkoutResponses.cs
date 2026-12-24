@@ -27,7 +27,23 @@ public sealed record WorkoutExerciseResponse(
     string? ImageUrl,
     int Order,
     IReadOnlyList<WorkoutSetResponse> Sets,
-    IReadOnlyList<PlanTargetResponse> Targets);
+    IReadOnlyList<PlanTargetResponse> Targets,
+    PreviousPerformanceResponse? Previous);
+
+// The completed sets of the last finished workout with this exercise, and the range outside which a weight is
+// unusual (both null without enough history). Set only while the workout is in progress.
+public sealed record PreviousPerformanceResponse(
+    IReadOnlyList<PreviousSetResponse> Sets,
+    decimal? MinUsualWeightKg,
+    decimal? MaxUsualWeightKg);
+
+public sealed record PreviousSetResponse(
+    SetType SetType,
+    decimal WeightKg,
+    int? Reps,
+    bool IsUnilateral,
+    int? RepsLeft,
+    int? RepsRight);
 
 public sealed record WorkoutSetResponse(
     int Id,

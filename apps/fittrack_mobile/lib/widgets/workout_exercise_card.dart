@@ -124,7 +124,11 @@ class _Row {
     this.repsRight,
     this.rir,
     this.isCompleted = false,
-  }) {
+  }) : takesHints =
+           weightText.isEmpty &&
+           reps == null &&
+           repsLeft == null &&
+           repsRight == null {
     saved = values;
   }
 
@@ -140,6 +144,13 @@ class _Row {
   bool isCompleted;
   bool isSaving = false;
   String? error;
+
+  /// True for a row that started empty: it shows the values of last time as
+  /// hints, and completing it takes them over.
+  bool takesHints;
+
+  /// Raised to move the focus back to the weight field.
+  int weightFocusRequest = 0;
 
   /// The values the server has for a completed row.
   late WorkoutSetValues saved;
@@ -204,14 +215,9 @@ class _WorkoutExerciseCardState extends State<WorkoutExerciseCard> {
     return rows;
   }
 
-  static String _formatWeight(double value) {
-    if (value == 0) {
-      return '';
-    }
-    return value == value.roundToDouble()
-        ? value.toStringAsFixed(0)
-        : value.toString();
-  }
+  /// The text of a saved weight; the field of a bodyweight set stays empty.
+  static String _formatWeight(double value) =>
+      value == 0 ? '' : WorkoutFormat.weight(value);
 
   bool get _canAddSet => _rows.length < WorkoutValidators.maxSetsPerExercise;
 
@@ -240,7 +246,56 @@ class _WorkoutExerciseCardState extends State<WorkoutExerciseCard> {
     return fields.values.isEmpty ? error.message : fields.values.first.first;
   }
 
+  /// The set of last time that matches the row at [index].
+  PreviousSet? _previousFor(int index) {
+    final type = _rows[index].type;
+    final position = _rows.take(index).where((row) => row.type == type).length;
+    return widget.exercise.previous?.setFor(type, position);
+  }
+
+  /// Fills the empty fields of the row with the hints it shows.
+  void _acceptHints(_Row row) {
+    final previous = _previousFor(_rows.indexOf(row));
+    if (!row.takesHints || previous == null) {
+      return;
+    }
+    setState(() {
+      final weight = previous.weightHint;
+      if (row.weightText.trim().isEmpty && weight != null) {
+        row.weightText = WorkoutFormat.weight(weight);
+      }
+      if (row.isUnilateral) {
+        row
+          ..repsLeft ??= previous.repsLeftHint
+          ..repsRight ??= previous.repsRightHint;
+      } else {
+        row.reps ??= previous.repsHint;
+      }
+    });
+  }
+
+  bool _isUnusualWeight(_Row row) =>
+      row.type != SetTypes.warmUp &&
+      (widget.exercise.previous?.isUnusualWeight(row.weight) ?? false);
+
+  /// True to save the weight as it is. Otherwise nothing is saved and the
+  /// weight field gets the focus.
+  Future<bool> _confirmWeight(_Row row) async {
+    final confirmed = await showConfirmDialog(
+      context,
+      title: 'Provjerite težinu',
+      message: 'Jesi li siguran da je ovo ispravna težina?',
+      confirmLabel: 'Potvrdi',
+      cancelLabel: 'Ispravi',
+    );
+    if (!confirmed && mounted) {
+      setState(() => row.weightFocusRequest++);
+    }
+    return confirmed && mounted;
+  }
+
   Future<void> _complete(_Row row) async {
+    _acceptHints(row);
     final problem = row.validationError;
     if (problem != null) {
       setState(() => row.error = problem);
@@ -252,6 +307,9 @@ class _WorkoutExerciseCardState extends State<WorkoutExerciseCard> {
       row.error = null;
     });
     try {
+      if (_isUnusualWeight(row) && !await _confirmWeight(row)) {
+        return;
+      }
       final values = row.values;
       final id = row.serverId;
       if (id == null) {
@@ -262,6 +320,7 @@ class _WorkoutExerciseCardState extends State<WorkoutExerciseCard> {
       await widget.actions.complete(widget.exercise, row.serverId!);
       row
         ..isCompleted = true
+        ..takesHints = false
         ..saved = values;
       widget.actions.onCompleted();
     } on ApiException catch (error) {
@@ -299,6 +358,12 @@ class _WorkoutExerciseCardState extends State<WorkoutExerciseCard> {
     });
     final values = row.values;
     try {
+      // Only a new weight is questioned, not a change of the reps or the RIR.
+      if (values.weightKg != row.saved.weightKg &&
+          _isUnusualWeight(row) &&
+          !await _confirmWeight(row)) {
+        return;
+      }
       await widget.actions.update(widget.exercise, id, values);
       row.saved = values;
     } on ApiException catch (error) {
@@ -531,6 +596,13 @@ class _WorkoutExerciseCardState extends State<WorkoutExerciseCard> {
         ? null
         : RepsFormat.format(target.targetReps, target.targetRepsMax);
     final name = '${index + 1}. serija';
+    final hints = row.takesHints ? _previousFor(index) : null;
+    final weightHint = hints == null
+        ? '0'
+        : switch (hints.weightHint) {
+            final weight? => WorkoutFormat.weight(weight),
+            null => null,
+          };
 
     return SetRow(
       dismissKey: row.key,
@@ -563,7 +635,8 @@ class _WorkoutExerciseCardState extends State<WorkoutExerciseCard> {
         WorkoutNumberField(
           initialText: row.weightText,
           isDecimal: true,
-          hint: '0',
+          hint: weightHint,
+          focusRequest: row.weightFocusRequest,
           semanticLabel: 'Težina u kilogramima, $name',
           hasError:
               row.error != null &&
@@ -578,7 +651,7 @@ class _WorkoutExerciseCardState extends State<WorkoutExerciseCard> {
                 child: WorkoutNumberField(
                   initialText: row.repsLeft?.toString() ?? '',
                   label: 'L',
-                  hint: targetReps,
+                  hint: hints?.repsLeftHint?.toString() ?? targetReps,
                   semanticLabel: 'Ponavljanja lijevo, $name',
                   hasError:
                       row.error != null &&
@@ -593,7 +666,7 @@ class _WorkoutExerciseCardState extends State<WorkoutExerciseCard> {
                 child: WorkoutNumberField(
                   initialText: row.repsRight?.toString() ?? '',
                   label: 'D',
-                  hint: targetReps,
+                  hint: hints?.repsRightHint?.toString() ?? targetReps,
                   semanticLabel: 'Ponavljanja desno, $name',
                   hasError:
                       row.error != null &&
@@ -608,7 +681,7 @@ class _WorkoutExerciseCardState extends State<WorkoutExerciseCard> {
         else
           WorkoutNumberField(
             initialText: row.reps?.toString() ?? '',
-            hint: targetReps,
+            hint: hints?.repsHint?.toString() ?? targetReps,
             semanticLabel: 'Broj ponavljanja, $name',
             hasError:
                 row.error != null && WorkoutValidators.reps(row.reps) != null,

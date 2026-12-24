@@ -491,7 +491,15 @@ public sealed class WorkoutService(
                 .ToListAsync(cancellationToken);
         }
 
-        return WorkoutMappings.ToResponse(log, targets, options, IsForgotten(log, DateTime.UtcNow));
+        var previous = new Dictionary<int, PreviousPerformanceResponse>();
+        if (log.Status == WorkoutLogStatus.InProgress && log.Exercises.Count > 0)
+        {
+            var exerciseIds = log.Exercises.Select(item => item.ExerciseId).ToList();
+            var rows = await PreviousPerformance.Query(context, userId, exerciseIds).ToListAsync(cancellationToken);
+            previous = PreviousPerformance.Summarize(rows);
+        }
+
+        return WorkoutMappings.ToResponse(log, targets, options, IsForgotten(log, DateTime.UtcNow), previous);
     }
 
     // In progress and idle for longer than the configured time, counted from the last completed set or the start.

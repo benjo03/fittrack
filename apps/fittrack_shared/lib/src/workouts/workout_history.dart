@@ -121,6 +121,15 @@ abstract final class WorkoutFormat {
       '${durationLabel(start, end)} · Kraj: '
       '${isSameLocalDay(start, end) ? formatTime(end) : formatDateTime(end)}';
 
+  /// The reps of a logged set: `8`, or `L 8 / D 7` for a unilateral one.
+  /// Null when a normal set has none yet.
+  static String? reps({
+    required int? reps,
+    required bool isUnilateral,
+    required int? left,
+    required int? right,
+  }) => isUnilateral ? 'L $left / D $right' : reps?.toString();
+
   /// A weight as typed: `60`, `62,5`.
   static String weight(double kilograms) {
     final text = kilograms == kilograms.roundToDouble()

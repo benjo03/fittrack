@@ -25,6 +25,7 @@ WorkoutExercise workoutExercise(
   String name, {
   List<WorkoutSet> sets = const [],
   List<PlanTarget> targets = const [],
+  PreviousPerformance? previous,
 }) => WorkoutExercise(
   id: id,
   exerciseId: id + 100,
@@ -34,6 +35,7 @@ WorkoutExercise workoutExercise(
   order: id,
   sets: sets,
   targets: targets,
+  previous: previous,
 );
 
 WorkoutSet doneSet(int id, {double weight = 60, int reps = 8}) => WorkoutSet(
@@ -67,6 +69,10 @@ class FakeWorkoutService extends WorkoutService {
   FakeWorkoutService({this.current}) : super(workoutClient);
 
   Workout? current;
+
+  /// What the server knows from last time, by exercise id, for an exercise
+  /// that is added or swapped in.
+  final previousByExercise = <int, PreviousPerformance>{};
   final calls = <String>[];
   final sentSets = <Map<String, Object?>>[];
   ApiException? failure;
@@ -116,6 +122,7 @@ class FakeWorkoutService extends WorkoutService {
         order: e.order,
         sets: sets,
         targets: e.targets,
+        previous: e.previous,
       );
 
   Workout _changeSets(
@@ -171,7 +178,11 @@ class FakeWorkoutService extends WorkoutService {
     _record('addExercise $exerciseId');
     return _replaceExercises([
       ...current!.exercises,
-      workoutExercise(exerciseId, 'Nova vježba $exerciseId'),
+      workoutExercise(
+        exerciseId,
+        'Nova vježba $exerciseId',
+        previous: previousByExercise[exerciseId],
+      ),
     ]);
   }
 
@@ -329,6 +340,7 @@ class FakeWorkoutService extends WorkoutService {
                 order: e.order,
                 sets: const [],
                 targets: const [],
+                previous: previousByExercise[exerciseId],
               )
             : e,
     ]);
