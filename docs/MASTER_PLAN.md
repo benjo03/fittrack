@@ -310,7 +310,7 @@ Everything later steps rely on: compose, config, layering, full data model, auth
 - Done when: new item appears on mobile with image and date.
 - Verify: manual.
 
-### Phase 5: Workout logging (4.25 days)
+### Phase 5: Workout logging (4.5 to 4.75 days)
 
 Includes the base of should-have 1 (StartedAt/EndedAt, statuses, one active workout), because the logging model is built on it.
 
@@ -351,6 +351,11 @@ Mobile, client app only. While a workout is in progress, a bar above the bottom 
 - Checklist: H (history, details, master-details), D
 - Done when: finished workout is on top of the history without refresh.
 - Verify: manual.
+
+**5.3a Untick a completed set** (0.25 to 0.5 day, added 2026-12-24)
+In a workout in progress a completed set can be unticked and ticked again. Unticking marks the set as not completed on the server and keeps its values; it no longer counts for volume, records, previous performance, the forgotten-workout check, the current exercise on the workout bar and the rule that a workout needs a completed set to be finished. Ticking again completes it with a new completion time and starts the rest timer as today; unticking never starts it. History edit is unchanged. The plan must first report how ticking, unticking and finishing with unticked sets work today, and list every place that reads a set's completion time.
+- Checklist: C, D, F
+- Verify: API tests (untick, tick again, counts in volume, records, previous performance, forgotten flag, finish with only unticked sets refused, other user 404), widget tests, manual check on the emulator.
 
 **5.4 Swap exercise in a workout** (1 day, added 2026-12-21, **voluntary extra: not required by the syllabus**)
 - Goal: during a workout the client replaces an exercise with another one without losing its place.
@@ -543,6 +548,7 @@ Mobile, client app only. While a workout is in progress, a bar above the bottom 
 | 5.2a | 5.2 | 6.x, 7.x, 8.x |
 | 5.2b | 5.2, 9.1 | 6.x, 7.x, 8.x |
 | 5.3 | 5.2 | 6.1 |
+| 5.3a | 5.3, 5.2b, 9.1, 9.3 | 6.x, 7.x, 8.x |
 | 5.4 | 5.2, 3.6 | 6.1 |
 | 6.1 | 1.8 | 5.x |
 | 6.2 | 6.1, 5.1, 1.9 | 7.2, 8.x |
@@ -570,16 +576,16 @@ Parallel lanes in practice:
 | 2 Admin core | 2.5 | 8.75 |
 | 3 Plans, purchase and own plans (incl. 3.6, 1.25) | 6.25 | 15.0 |
 | 4 Notifications, chat, news (incl. 4.1a, 0.5) | 3.0 | 18.0 |
-| 5 Workout logging (incl. 5.2a, 0.25, 5.2b, 0.5, and 5.4, 1.0) | 4.25 | 22.25 |
-| 6 Profile, health, recommender, charts (incl. the goal target in 6.1, 0.5) | 4.0 | 26.25 |
-| 7 Trainer tools, reviews (incl. 7.1a, 0.25) | 1.75 | 28.0 |
-| 8 Desktop reporting | 1.5 | **29.5 (MVS)** |
-| 9 Should-haves (incl. 9.6, 0.5 to 1.0) | 3.5 to 4.0 | 33.0 to 33.5 |
-| 10 Review and release | 5.0 to 7.0 | 38.0 to 40.5 |
+| 5 Workout logging (incl. 5.2a, 0.25, 5.2b, 0.5, 5.3a, 0.25 to 0.5, and 5.4, 1.0) | 4.5 to 4.75 | 22.5 to 22.75 |
+| 6 Profile, health, recommender, charts (incl. the goal target in 6.1, 0.5) | 4.0 | 26.5 to 26.75 |
+| 7 Trainer tools, reviews (incl. 7.1a, 0.25) | 1.75 | 28.25 to 28.5 |
+| 8 Desktop reporting | 1.5 | **29.75 to 30.0 (MVS)** |
+| 9 Should-haves (incl. 9.6, 0.5 to 1.0) | 3.5 to 4.0 | 33.25 to 34.0 |
+| 10 Review and release | 5.0 to 7.0 | 38.25 to 41.0 |
 
-**The full plan does not fit in 28 days, and since the ML.NET decision (2026-12-19) not even the MVS does.** Phases 0 to 8 plus the minimum 5 release days now come to 34.5 days, which is **6.5 days over the 28-day limit** (before: exactly 28). The overrun comes from step 1.9 (+0.25 day), the ML.NET recommender in 6.2 (+1 day), the plan builder redesign in 3.2 and 3.2a (+1 day, decided 2026-12-20: rep ranges, tabs and compact set rows) the client's own plans in step 3.6 (+1.25 days, decided 2026-12-20) the notification links in step 4.1a (+0.5 day, decided 2026-12-20) the exercise swap in step 5.4 (+1 day, decided 2026-12-21) the goal target weight and date in step 6.1 (+0.5 day, decided 2026-12-21) and the exercise replacement in the plan editor in step 7.1a (+0.25 day, added 2026-12-23), the optional rest timer in step 5.2a (+0.25 day, added 2026-12-23) and the active workout bar in step 5.2b (+0.5 day, added 2026-12-24). The should-have days do not fit at all.
-> **Overrun: 6.5 days.** It must be absorbed by time saved in Phases 1 to 8 (steps that finish ahead of estimate), by the 1 to 2 day buffer, or by shortening Phase 10 to its 5-day minimum. If the overrun is still open after Phase 5, tell the professor or move the submission date before cutting any must-have.
-> **Step 3.6 is a voluntary extra.** The syllabus does not require client-made plans. It was moved into Phase 3 (before 5.1) so that the workout start rule and the plan list in 5.1 and 5.2 are written once; its cost is 1.25 days because the start-from-own-plan work (about 0.25 day) is already counted inside 5.1 and 5.2. If the overrun becomes a problem, **3.6 is the first thing dropped from Phases 1 to 8**: 5.1 then starts only from empty or from a Confirmed ClientPlan, "Moji planovi" has no "Vlastiti" tab, and the overrun goes back to 5.25 days. Step 4.1a is not required by the syllabus either: without it the overrun is 0.5 day smaller, and 4.2 would open the chat from a notification without a shared link logic. **Step 5.4 is a voluntary extra too** (1 day): it is dropped together with 3.6 and 4.1a, 5.2 stays as built, and the overrun is 1 day smaller; without 3.6, 4.1a and 5.4 together it is 3.75 days. Everything else in Phases 1 to 8 stays; the whole should-have block (Phase 9) is already beyond the cut line. If 3.6 is dropped after it was built, remove its migration columns in Phase 10 so no field lacks a function.
+**The full plan does not fit in 28 days, and since the ML.NET decision (2026-12-19) not even the MVS does.** Phases 0 to 8 plus the minimum 5 release days now come to 34.75 to 35.0 days, which is **6.75 to 7.0 days over the 28-day limit** (before: exactly 28). The overrun comes from step 1.9 (+0.25 day), the ML.NET recommender in 6.2 (+1 day), the plan builder redesign in 3.2 and 3.2a (+1 day, decided 2026-12-20: rep ranges, tabs and compact set rows) the client's own plans in step 3.6 (+1.25 days, decided 2026-12-20) the notification links in step 4.1a (+0.5 day, decided 2026-12-20) the exercise swap in step 5.4 (+1 day, decided 2026-12-21) the goal target weight and date in step 6.1 (+0.5 day, decided 2026-12-21) and the exercise replacement in the plan editor in step 7.1a (+0.25 day, added 2026-12-23), the optional rest timer in step 5.2a (+0.25 day, added 2026-12-23), the active workout bar in step 5.2b (+0.5 day, added 2026-12-24) and unticking a completed set in step 5.3a (+0.25 to 0.5 day, added 2026-12-24). The should-have days do not fit at all.
+> **Overrun: 6.75 to 7.0 days.** It must be absorbed by time saved in Phases 1 to 8 (steps that finish ahead of estimate), by the 1 to 2 day buffer, or by shortening Phase 10 to its 5-day minimum. If the overrun is still open after Phase 5, tell the professor or move the submission date before cutting any must-have.
+> **Step 3.6 is a voluntary extra.** The syllabus does not require client-made plans. It was moved into Phase 3 (before 5.1) so that the workout start rule and the plan list in 5.1 and 5.2 are written once; its cost is 1.25 days because the start-from-own-plan work (about 0.25 day) is already counted inside 5.1 and 5.2. If the overrun becomes a problem, **3.6 is the first thing dropped from Phases 1 to 8**: 5.1 then starts only from empty or from a Confirmed ClientPlan, "Moji planovi" has no "Vlastiti" tab, and the overrun goes back to 5.5 to 5.75 days. Step 4.1a is not required by the syllabus either: without it the overrun is 0.5 day smaller, and 4.2 would open the chat from a notification without a shared link logic. **Step 5.4 is a voluntary extra too** (1 day): it is dropped together with 3.6 and 4.1a, 5.2 stays as built, and the overrun is 1 day smaller; without 3.6, 4.1a and 5.4 together it is 4.0 to 4.25 days. Everything else in Phases 1 to 8 stays; the whole should-have block (Phase 9) is already beyond the cut line. If 3.6 is dropped after it was built, remove its migration columns in Phase 10 so no field lacks a function.
 
 > **CUT LINE (strict 28 days): between Phase 8 and Phase 9.**
 > Cut from the bottom, in this order: 9.6 chart polish, 9.4 PR detection, 9.3 previous performance, 9.2 unilateral sets, 9.1 forgotten-workout adjustment.
