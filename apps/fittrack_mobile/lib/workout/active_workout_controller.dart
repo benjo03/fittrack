@@ -16,6 +16,7 @@ class ActiveWorkoutController extends ChangeNotifier {
   bool _isDisposed = false;
   int _latestRequest = 0;
   final _pageClosed = ValueNotifier<int>(0);
+  final _recordsShown = ValueNotifier<int>(0);
 
   Workout? get active => _active;
 
@@ -29,6 +30,9 @@ class ActiveWorkoutController extends ChangeNotifier {
 
   /// Changes every time the workout page is closed.
   Listenable get pageClosed => _pageClosed;
+
+  /// Changes every time a finish screen with records opens.
+  Listenable get recordsShown => _recordsShown;
 
   Future<void> refresh() async {
     if (_isDisposed) {
@@ -99,6 +103,12 @@ class ActiveWorkoutController extends ChangeNotifier {
     }
   }
 
+  void reportRecords() {
+    if (!_isDisposed) {
+      _recordsShown.value++;
+    }
+  }
+
   void _notify() {
     if (!_isDisposed) {
       notifyListeners();
@@ -109,6 +119,7 @@ class ActiveWorkoutController extends ChangeNotifier {
   void dispose() {
     _isDisposed = true;
     _pageClosed.dispose();
+    _recordsShown.dispose();
     super.dispose();
   }
 }

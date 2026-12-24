@@ -18,6 +18,9 @@ enum NotificationScreen {
 
   /// Trainer: the home screen, which shows the verification status.
   trainerHome,
+
+  /// Client: the finished workout in which the records were set.
+  workoutDetails,
 }
 
 /// Where a notification leads. [targetId] is only for calls, never shown. It
@@ -64,6 +67,8 @@ abstract final class NotificationDestinations {
         NotificationTypes.newMessage,
         AppRoles.client,
       ) => NotificationDestination(NotificationScreen.chat, target),
+      (NotificationTypes.personalRecord, AppRoles.client) =>
+        NotificationDestination(NotificationScreen.workoutDetails, target),
       (NotificationTypes.trainerVerificationResult, AppRoles.trainer) =>
         const NotificationDestination(NotificationScreen.trainerHome),
       (NotificationTypes.paymentCompleted, AppRoles.client) ||

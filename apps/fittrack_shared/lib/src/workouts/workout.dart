@@ -17,6 +17,40 @@ abstract final class WorkoutEndModes {
   static const lastSet = 'LastSet';
 }
 
+/// The kinds of personal record a set can hold, equal to the API's
+/// `RecordType`, with the words the client reads.
+abstract final class RecordTypes {
+  static const weight = 'Weight';
+  static const reps = 'Reps';
+  static const volume = 'Volume';
+  static const all = [weight, reps, volume];
+
+  static const _names = {
+    weight: 'najveća težina',
+    reps: 'najviše ponavljanja',
+    volume: 'najbolji volumen',
+  };
+  static const _titles = {
+    weight: 'Najveća težina',
+    reps: 'Najviše ponavljanja',
+    volume: 'Najbolji volumen',
+  };
+
+  /// The heading of one record, for example "Najveća težina".
+  static String title(String type) => _titles[type]!;
+
+  /// What a set says about its records.
+  static String label(List<String> records) =>
+      'Novi rekord: ${[for (final type in records) _names[type]!].join(', ')}';
+}
+
+/// The best set of one exercise for one kind of record in one workout.
+typedef WorkoutRecord = ({
+  WorkoutExercise exercise,
+  String type,
+  WorkoutSet set,
+});
+
 /// A set target of the plan for one exercise. The range is `targetReps` to
 /// `targetRepsMax` when the maximum is set.
 class PlanTarget {
@@ -68,6 +102,7 @@ class WorkoutSet {
     this.isUnilateral = false,
     this.repsLeft,
     this.repsRight,
+    this.records = const [],
   });
 
   factory WorkoutSet.fromJson(Map<String, dynamic> json) => switch (json) {
@@ -90,6 +125,10 @@ class WorkoutSet {
         completedAt: json['completedAt'] is String
             ? parseServerTime(json['completedAt'] as String)
             : null,
+        records: (json['records'] as List<dynamic>? ?? const [])
+            .cast<String>()
+            .where(RecordTypes.all.contains)
+            .toList(),
       ),
     _ => throw const ApiException(ApiException.genericMessage),
   };
@@ -107,6 +146,9 @@ class WorkoutSet {
   final int? repsRight;
   final int? rir;
   final DateTime? completedAt;
+
+  /// The personal records this set holds, as [RecordTypes].
+  final List<String> records;
 
   bool get isCompleted => completedAt != null;
   bool get isWarmUp => setType == 'WarmUp';
@@ -275,6 +317,30 @@ class Workout {
         null,
         (latest, value) =>
             latest == null || value.isAfter(latest) ? value : latest,
+      );
+
+  /// One entry per exercise and kind of record: the set that holds it last,
+  /// which is the best one, because every record beats the ones before it. An
+  /// exercise that is twice in the workout counts once.
+  List<WorkoutRecord> get finalRecords => [
+    for (final exercise in {
+      for (final entry in exercises.reversed) entry.exerciseId: entry,
+    }.values.toList().reversed)
+      for (final type in RecordTypes.all)
+        if (_latestHolder(exercise.exerciseId, type) case final set?)
+          (exercise: exercise, type: type, set: set),
+  ];
+
+  WorkoutSet? _latestHolder(int exerciseId, String type) => exercises
+      .where((entry) => entry.exerciseId == exerciseId)
+      .expand((entry) => entry.sets)
+      .where((set) => set.isCompleted && set.records.contains(type))
+      .fold<WorkoutSet?>(
+        null,
+        (latest, set) =>
+            latest == null || !set.completedAt!.isBefore(latest.completedAt!)
+            ? set
+            : latest,
       );
 
   int get completedSetCount => exercises.fold(

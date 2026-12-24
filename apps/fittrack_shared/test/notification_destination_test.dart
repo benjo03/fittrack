@@ -107,9 +107,19 @@ void main() {
       expect(
         NotificationDestinations.resolve(
           notification(NotificationTypes.personalRecord),
-          AppRoles.client,
+          AppRoles.trainer,
         ),
         isNull,
+      );
+    });
+
+    test('a personal record opens the workout of the client', () {
+      expect(
+        NotificationDestinations.resolve(
+          notification(NotificationTypes.personalRecord),
+          AppRoles.client,
+        ),
+        const NotificationDestination(NotificationScreen.workoutDetails, 7),
       );
     });
   });

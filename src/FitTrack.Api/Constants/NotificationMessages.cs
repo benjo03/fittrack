@@ -1,4 +1,5 @@
 using System.Globalization;
+using FitTrack.Api.Entities.Enums;
 
 namespace FitTrack.Api.Constants;
 
@@ -15,6 +16,7 @@ public static class NotificationMessages
     public const string PaymentRefundedTitle = "Novac je vraćen";
     public const string VerificationApprovedTitle = "Profil je verifikovan";
     public const string VerificationRejectedTitle = "Verifikacija je odbijena";
+    public const string PersonalRecordTitle = "Novi lični rekord";
     public const string TrainerAwaitsVerificationTitle = "Novi trener čeka verifikaciju.";
     public const string VerificationApprovedBody = "Vaš profil trenera je verifikovan. Sada možete prodavati planove.";
 
@@ -41,6 +43,24 @@ public static class NotificationMessages
 
     public static string VerificationRejectedBody(string reason) =>
         $"Vaš zahtjev za verifikaciju je odbijen. Razlog: {reason}";
+
+    // At most MaxRecordExercisesInBody exercises are named, so the text always fits its column.
+    public static string PersonalRecordBody(IReadOnlyList<(string ExerciseName, IReadOnlyList<RecordType> Types)> exercises)
+    {
+        var named = string.Join(", ", exercises
+            .Take(NotificationConstants.MaxRecordExercisesInBody)
+            .Select(exercise => $"{exercise.ExerciseName} ({string.Join(", ", exercise.Types.Select(RecordName))})"));
+        var others = exercises.Count - NotificationConstants.MaxRecordExercisesInBody;
+        return others > 0 ? $"Oboreni rekordi: {named} i još {others}." : $"Oboreni rekordi: {named}.";
+    }
+
+    private static string RecordName(RecordType type) => type switch
+    {
+        RecordType.Weight => "težina",
+        RecordType.Reps => "ponavljanja",
+        RecordType.Volume => "volumen",
+        _ => throw new ArgumentOutOfRangeException(nameof(type), type, null),
+    };
 
     private static string Format(DateOnly date) => date.ToString(ClientPlanMessages.DateFormat, CultureInfo.InvariantCulture);
 }

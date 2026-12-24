@@ -10,9 +10,13 @@ import '../widgets/routine_update_dialog.dart';
 import '../widgets/workout_exercise_card.dart';
 import 'exercise_picker_page.dart';
 
+/// What the workout page closes with: the message to show, and the finished
+/// workout when it set a personal record.
+typedef ActiveWorkoutResult = ({String message, Workout? withRecords});
+
 /// The workout in progress: exercises with set rows, the elapsed time, the rest
-/// timer, finish and discard. The page closes with the message to show on the
-/// screen below it after a finish or a discard, and with null on Back.
+/// timer, finish and discard. The page closes with an [ActiveWorkoutResult]
+/// after a finish or a discard, and with null on Back.
 class ActiveWorkoutPage extends StatefulWidget {
   const ActiveWorkoutPage({
     super.key,
@@ -365,10 +369,12 @@ class _ActiveWorkoutPageState extends State<ActiveWorkoutPage> {
         endedAt: endedAt,
       ),
     )) {
-      navigator.pop(
-        'Trening je završen. Završenih serija: $sets.'
-        '${updateRoutine ? ' Rutina je ažurirana.' : ''}',
-      );
+      navigator.pop<ActiveWorkoutResult>((
+        message:
+            'Trening je završen. Završenih serija: $sets.'
+            '${updateRoutine ? ' Rutina je ažurirana.' : ''}',
+        withRecords: _workout.finalRecords.isEmpty ? null : _workout,
+      ));
     }
   }
 
@@ -386,7 +392,10 @@ class _ActiveWorkoutPageState extends State<ActiveWorkoutPage> {
     }
     final navigator = Navigator.of(context);
     if (await _run(() => widget.service.discard(_workout.id))) {
-      navigator.pop('Trening je odbačen.');
+      navigator.pop<ActiveWorkoutResult>((
+        message: 'Trening je odbačen.',
+        withRecords: null,
+      ));
     }
   }
 

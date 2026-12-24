@@ -1,5 +1,6 @@
 using FitTrack.Api.Dtos.Workouts;
 using FitTrack.Api.Entities;
+using FitTrack.Api.Entities.Enums;
 using FitTrack.Api.Services.Exercises;
 
 namespace FitTrack.Api.Services.Workouts;
@@ -9,7 +10,8 @@ public static class WorkoutMappings
 {
     public static WorkoutResponse ToResponse(WorkoutLog log, IReadOnlyDictionary<int, IReadOnlyList<PlanTargetResponse>> targets,
         IReadOnlyList<RoutineUpdateOptionResponse> routineOptions, bool isForgotten,
-        IReadOnlyDictionary<int, PreviousPerformanceResponse> previous) => new(
+        IReadOnlyDictionary<int, PreviousPerformanceResponse> previous,
+        IReadOnlyDictionary<int, IReadOnlyList<RecordType>> records) => new(
         log.Id,
         log.Name,
         log.Status,
@@ -27,14 +29,14 @@ public static class WorkoutMappings
                 exercise.Exercise.MuscleGroup.Name,
                 ExerciseMappings.ImageUrl(exercise.ExerciseId, exercise.Exercise.ImagePath),
                 exercise.Order,
-                exercise.Sets.OrderBy(set => set.Order).Select(ToResponse).ToList(),
+                exercise.Sets.OrderBy(set => set.Order).Select(set => ToResponse(set, records)).ToList(),
                 targets.GetValueOrDefault(exercise.ExerciseId) ?? [],
                 previous.GetValueOrDefault(exercise.ExerciseId)))
             .ToList(),
         routineOptions,
         isForgotten);
 
-    private static WorkoutSetResponse ToResponse(WorkoutSet set) => new(
+    private static WorkoutSetResponse ToResponse(WorkoutSet set, IReadOnlyDictionary<int, IReadOnlyList<RecordType>> records) => new(
         set.Id,
         set.Order,
         set.SetType,
@@ -44,5 +46,6 @@ public static class WorkoutMappings
         set.RepsLeft,
         set.RepsRight,
         set.Rir,
-        set.CompletedAt);
+        set.CompletedAt,
+        records.GetValueOrDefault(set.Id) ?? []);
 }

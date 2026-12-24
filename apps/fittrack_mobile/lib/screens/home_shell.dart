@@ -18,6 +18,7 @@ import 'profile_edit_page.dart';
 import 'trainer_clients_screen.dart';
 import 'trainer_home_screen.dart';
 import 'trainer_plans_screen.dart';
+import 'workout_details_page.dart';
 
 /// The bottom navigation of a signed in trainer or client.
 class HomeShell extends StatefulWidget {
@@ -111,6 +112,7 @@ class _HomeShellState extends State<HomeShell> {
         onShow: () => unawaited(activeWorkout.refresh()),
       );
       unawaited(activeWorkout.refresh());
+      activeWorkout.recordsShown.addListener(_showHome);
     }
     _clientPlans.changed.addListener(_onPurchaseChanged);
     unawaited(_notifications.start());
@@ -131,6 +133,9 @@ class _HomeShellState extends State<HomeShell> {
   // A cancelled purchase is no longer "Plaćeno" in the catalog: its screens
   // read their lists again, like after a payment.
   void _onPurchaseChanged() => _catalog.paymentsCompleted.value++;
+
+  // Back and X on the finish screen end on Početna, the first tab.
+  void _showHome() => setState(() => _index = 0);
 
   static List<_Tab> _tabsFor(String role) => [
     _Tab.home,
@@ -159,11 +164,18 @@ class _HomeShellState extends State<HomeShell> {
       return;
     }
 
+    if (destination.screen == NotificationScreen.workoutDetails) {
+      await _openWorkout(context, destination.targetId);
+      return;
+    }
+
     final tab = switch (destination.screen) {
       NotificationScreen.trainerHome => _Tab.home,
       NotificationScreen.trainerRequest => _Tab.requests,
       NotificationScreen.clientPlan => _Tab.myPlans,
-      NotificationScreen.chat || NotificationScreen.adminVerification => null,
+      NotificationScreen.chat ||
+      NotificationScreen.adminVerification ||
+      NotificationScreen.workoutDetails => null,
     };
     final index = tab == null ? -1 : _tabsFor(role).indexOf(tab);
     if (index < 0) {
@@ -193,6 +205,40 @@ class _HomeShellState extends State<HomeShell> {
               id: id,
               title: details.item.planName,
               isTrainer: role == AppRoles.trainer,
+            ),
+          ),
+        ),
+      );
+    } on ApiException catch (error) {
+      _showTargetError(messenger, error);
+    }
+  }
+
+  // A workout that is gone or not the user's gives a message and the
+  // notification list stays.
+  Future<void> _openWorkout(BuildContext context, int? id) async {
+    final navigator = Navigator.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    if (id == null) {
+      setState(() => _index = 0);
+      navigator.pop();
+      return;
+    }
+
+    try {
+      final workout = await _workouts.get(id);
+      if (!mounted) {
+        return;
+      }
+      setState(() => _index = 0);
+      unawaited(
+        navigator.push(
+          MaterialPageRoute<void>(
+            builder: (_) => WorkoutDetailsPage(
+              service: _workouts,
+              exercises: _exercises,
+              id: id,
+              title: workout.name,
             ),
           ),
         ),

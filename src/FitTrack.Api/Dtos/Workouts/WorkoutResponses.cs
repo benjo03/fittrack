@@ -55,7 +55,8 @@ public sealed record WorkoutSetResponse(
     int? RepsLeft,
     int? RepsRight,
     int? Rir,
-    DateTime? CompletedAt);
+    DateTime? CompletedAt,
+    IReadOnlyList<RecordType> Records);
 
 public sealed record PlanTargetResponse(
     int Order,

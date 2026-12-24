@@ -488,6 +488,7 @@ In a workout in progress a completed set can be unticked and ticked again. Untic
 - Records: the same three definitions as `RecordCalculator` (6.3): heaviest weight, most reps in a single set, best single-set volume (weight x reps). Single side for unilateral (depends on 9.2), normal (non-warm-up) sets only.
 - Backend: records are detected when a set is completed (the existing set save request returns the record flags). The first time an exercise is done gives no record. On finish, the records of the workout are recomputed from the completed sets (so a later edit never leaves a stale trophy), and the notification "Novi lični rekord" is sent from the same result.
 - Mobile: a trophy appears on the set as soon as the client marks it done, saying which record it is: new heaviest weight, new most reps or new best volume (the same weight with more reps is a volume record). The finish screen lists the records of the workout.
+- Note, changed at approval: the finish screen is shown only when there are records; it lists the final best set per exercise and record type; the notification is sent once at finish.
 - Checklist: K, D
 - Verify: unit tests; manual.
 

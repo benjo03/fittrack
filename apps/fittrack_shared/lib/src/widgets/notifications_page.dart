@@ -239,6 +239,7 @@ class _NotificationTile extends StatelessWidget {
     NotificationTypes.trainerVerificationResult => Icons.verified_outlined,
     NotificationTypes.trainerAwaitsVerification => Icons.person_search_outlined,
     NotificationTypes.newMessage => Icons.chat_bubble_outline,
+    NotificationTypes.personalRecord => Icons.emoji_events_outlined,
     _ => Icons.notifications_outlined,
   };
 

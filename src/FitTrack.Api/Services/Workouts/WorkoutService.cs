@@ -8,6 +8,8 @@ using FitTrack.Api.Entities.Enums;
 using FitTrack.Api.Exceptions;
 using FitTrack.Api.Options;
 using FitTrack.Api.Services.CurrentUser;
+using FitTrack.Api.Services.Notifications;
+using FitTrack.Api.Services.Progress;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
@@ -17,6 +19,7 @@ public sealed class WorkoutService(
     FitTrackDbContext context,
     ICurrentUserService currentUser,
     IWorkoutStateMachine stateMachine,
+    INotificationService notifications,
     IOptions<BusinessRulesOptions> rules,
     ILogger<WorkoutService> logger) : IWorkoutService
 {
@@ -338,21 +341,40 @@ public sealed class WorkoutService(
             WorkoutEndMode.LastSet => completedTimes.Max(),
             _ => (DateTime?)null,
         };
+        // Read before the status changes, and used for both the notification and the response.
+        var records = await DetectRecordsAsync(log, cancellationToken);
+        var recordBody = records.Count > 0 ? await RecordBodyAsync(log, records, cancellationToken) : null;
+
         stateMachine.Apply(log, WorkoutLogStatus.Completed, currentUser.UserId, DateTime.UtcNow, endedAt, completedTimes.Max());
         foreach (var update in routineUpdates)
         {
             update.PlanExercise.ExerciseId = update.ExerciseId;
         }
 
-        // The status change and the plan edit are one SaveChanges, so they succeed or fail together.
-        await SaveStatusChangeAsync(cancellationToken);
+        if (recordBody is not null)
+        {
+            notifications.Stage(currentUser.UserId, NotificationType.PersonalRecord, NotificationMessages.PersonalRecordTitle, recordBody, log.Id);
+        }
+
+        // The status change, the plan edit and the notification are one SaveChanges, so they succeed or fail together.
+        try
+        {
+            await SaveStatusChangeAsync(cancellationToken);
+        }
+        catch
+        {
+            notifications.DiscardStaged();
+            throw;
+        }
+
+        await notifications.PushStagedAsync(cancellationToken);
 
         logger.LogInformation(
             "User {UserId} finished workout {WorkoutId}, routine exercises updated: {RoutineUpdates}",
             currentUser.UserId,
             workoutId,
             routineUpdates.Count);
-        return await ReadAsync(workoutId, cancellationToken);
+        return await ReadAsync(workoutId, cancellationToken, records);
     }
 
     public async Task<WorkoutResponse> UpdateEndTimeAsync(int workoutId, UpdateWorkoutEndRequest request, CancellationToken cancellationToken)
@@ -452,7 +474,58 @@ public sealed class WorkoutService(
         return log;
     }
 
-    private async Task<WorkoutResponse> ReadAsync(int workoutId, CancellationToken cancellationToken)
+    private async Task<Dictionary<int, IReadOnlyList<RecordType>>> DetectRecordsAsync(WorkoutLog log, CancellationToken cancellationToken)
+    {
+        var exerciseIds = log.Exercises
+            .Where(item => item.Sets.Any(RecordCalculator.IsCounted))
+            .Select(item => item.ExerciseId)
+            .Distinct()
+            .ToList();
+        if (log.Status == WorkoutLogStatus.Discarded || exerciseIds.Count == 0)
+        {
+            return [];
+        }
+
+        var baselines = await PersonalRecords.Baselines(context, log, exerciseIds)
+            .ToDictionaryAsync(best => best.ExerciseId, cancellationToken);
+        return PersonalRecords.Detect(log.Exercises, baselines);
+    }
+
+    // The exercises with a record, in the order of the workout, each with the kinds of record it beat.
+    private async Task<string> RecordBodyAsync(
+        WorkoutLog log,
+        IReadOnlyDictionary<int, IReadOnlyList<RecordType>> records,
+        CancellationToken cancellationToken)
+    {
+        var beaten = log.Exercises
+            .OrderBy(item => item.Order)
+            .GroupBy(item => item.ExerciseId)
+            .Select(entries => new
+            {
+                ExerciseId = entries.Key,
+                Types = entries
+                    .SelectMany(item => item.Sets)
+                    .SelectMany(set => records.GetValueOrDefault(set.Id) ?? [])
+                    .Distinct()
+                    .Order()
+                    .ToList(),
+            })
+            .Where(item => item.Types.Count > 0)
+            .ToList();
+        var ids = beaten.Select(item => item.ExerciseId).ToList();
+        var names = await context.Exercises
+            .AsNoTracking()
+            .Where(exercise => ids.Contains(exercise.Id))
+            .ToDictionaryAsync(exercise => exercise.Id, exercise => exercise.Name, cancellationToken);
+
+        return NotificationMessages.PersonalRecordBody(
+            beaten.Select(item => (names[item.ExerciseId], (IReadOnlyList<RecordType>)item.Types)).ToList());
+    }
+
+    private async Task<WorkoutResponse> ReadAsync(
+        int workoutId,
+        CancellationToken cancellationToken,
+        IReadOnlyDictionary<int, IReadOnlyList<RecordType>>? records = null)
     {
         var userId = currentUser.UserId;
         var log = await context.WorkoutLogs
@@ -510,7 +583,9 @@ public sealed class WorkoutService(
             previous = PreviousPerformance.Summarize(rows);
         }
 
-        return WorkoutMappings.ToResponse(log, targets, options, IsForgotten(log, DateTime.UtcNow), previous);
+        records ??= await DetectRecordsAsync(log, cancellationToken);
+
+        return WorkoutMappings.ToResponse(log, targets, options, IsForgotten(log, DateTime.UtcNow), previous, records);
     }
 
     // In progress and idle for longer than the configured time, counted from the last completed set or the start.

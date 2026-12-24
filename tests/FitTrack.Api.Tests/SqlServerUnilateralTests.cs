@@ -8,6 +8,7 @@ using FitTrack.Api.Entities;
 using FitTrack.Api.Entities.Enums;
 using FitTrack.Api.Options;
 using FitTrack.Api.Services.CurrentUser;
+using FitTrack.Api.Services.Notifications;
 using FitTrack.Api.Services.Progress;
 using FitTrack.Api.Services.Workouts;
 using Microsoft.Data.SqlClient;
@@ -41,6 +42,7 @@ public sealed class SqlServerUnilateralTests
                 context,
                 user,
                 new WorkoutStateMachine(context),
+                new NotificationService(context, user, new RecordingPusher(), NullLogger<NotificationService>.Instance),
                 Microsoft.Extensions.Options.Options.Create(new BusinessRulesOptions { WorkoutForgottenThresholdMinutes = 180 }),
                 NullLogger<WorkoutService>.Instance);
             var progress = new ProgressService(context, user);

@@ -2,6 +2,7 @@ import 'package:fittrack_shared/fittrack_shared.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../widgets/load_error_view.dart';
+import '../widgets/record_badge.dart';
 import 'workout_end_time_page.dart';
 import 'workout_set_edit_page.dart';
 
@@ -279,7 +280,13 @@ class _WorkoutDetailsPageState extends State<WorkoutDetailsPage> {
             ? '${WorkoutFormat.weight(set.weightKg)} kg'
             : '${WorkoutFormat.weight(set.weightKg)} kg × $reps',
       ),
-      subtitle: Text(details.isEmpty ? label : '$label · $details'),
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(details.isEmpty ? label : '$label · $details'),
+          if (set.records.isNotEmpty) RecordBadge(records: set.records),
+        ],
+      ),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [

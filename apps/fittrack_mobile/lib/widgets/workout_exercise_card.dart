@@ -1,6 +1,7 @@
 import 'package:fittrack_shared/fittrack_shared.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'record_badge.dart';
 import 'unilateral_sides.dart';
 import 'workout_number_field.dart';
 
@@ -610,7 +611,17 @@ class _WorkoutExerciseCardState extends State<WorkoutExerciseCard> {
     );
   }
 
+  /// The records the server gives the set of a ticked row.
+  List<String> _recordsOf(_Row row) => !row.isCompleted
+      ? const []
+      : widget.exercise.sets
+                .where((set) => set.id == row.serverId)
+                .firstOrNull
+                ?.records ??
+            const [];
+
   Widget _buildRow(_Row row, int index, String label, PlanTarget? target) {
+    final records = _recordsOf(row);
     final targetReps = target == null
         ? null
         : RepsFormat.format(target.targetReps, target.targetRepsMax);
@@ -636,18 +647,25 @@ class _WorkoutExerciseCardState extends State<WorkoutExerciseCard> {
           _removeSaved(row);
         }
       },
-      footer: Tooltip(
-        message: row.isSaving
-            ? 'Čuvanje je u toku.'
-            : 'Unilateralna serija: ponavljanja za svaku stranu',
-        child: FilterChip(
-          label: const Text('Unilateralno'),
-          materialTapTargetSize: MaterialTapTargetSize.padded,
-          selected: row.isUnilateral,
-          onSelected: row.isSaving
-              ? null
-              : (value) => _setUnilateral(row, value),
-        ),
+      footer: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Tooltip(
+            message: row.isSaving
+                ? 'Čuvanje je u toku.'
+                : 'Unilateralna serija: ponavljanja za svaku stranu',
+            child: FilterChip(
+              label: const Text('Unilateralno'),
+              materialTapTargetSize: MaterialTapTargetSize.padded,
+              selected: row.isUnilateral,
+              onSelected: row.isSaving
+                  ? null
+                  : (value) => _setUnilateral(row, value),
+            ),
+          ),
+          if (records.isNotEmpty) RecordBadge(records: records),
+        ],
       ),
       error: row.error,
       cells: [

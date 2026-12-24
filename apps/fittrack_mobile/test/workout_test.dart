@@ -39,19 +39,22 @@ Future<ActiveHost> pumpActive(
           body: Center(
             child: FilledButton(
               onPressed: () async {
-                host.closedWith = await Navigator.of(context).push<String>(
-                  MaterialPageRoute(
-                    builder: (_) => ActiveWorkoutPage(
-                      workout: host.service.current!,
-                      service: host.service,
-                      exercises: host.exercises,
-                      muscleGroups: FakeOptions(),
-                      equipmentTypes: FakeOptions(),
-                      restTimerPreference: host.preference,
-                    ),
-                  ),
-                );
-                host.closed = true;
+                final result = await Navigator.of(context)
+                    .push<ActiveWorkoutResult>(
+                      MaterialPageRoute(
+                        builder: (_) => ActiveWorkoutPage(
+                          workout: host.service.current!,
+                          service: host.service,
+                          exercises: host.exercises,
+                          muscleGroups: FakeOptions(),
+                          equipmentTypes: FakeOptions(),
+                          restTimerPreference: host.preference,
+                        ),
+                      ),
+                    );
+                host
+                  ..closedWith = result?.message
+                  ..closed = true;
               },
               child: const Text('otvori'),
             ),

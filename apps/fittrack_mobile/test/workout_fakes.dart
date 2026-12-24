@@ -77,6 +77,9 @@ class FakeWorkoutService extends WorkoutService {
   final sentSets = <Map<String, Object?>>[];
   ApiException? failure;
 
+  /// The records the server gives a set when it is completed.
+  List<String> recordsOnComplete = const [];
+
   /// Holds the answer of `updateSet` back until it completes.
   Completer<void>? updateGate;
   int _nextSetId = 100;
@@ -321,6 +324,7 @@ class FakeWorkoutService extends WorkoutService {
                   repsLeft: s.repsLeft,
                   repsRight: s.repsRight,
                   completedAt: completedAt,
+                  records: completedAt == null ? const [] : recordsOnComplete,
                 )
               : s,
       ],
