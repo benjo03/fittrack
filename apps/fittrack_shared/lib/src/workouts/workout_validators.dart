@@ -12,6 +12,10 @@ abstract final class WorkoutValidators {
 
   static const weightMessage = 'Težina mora biti između 0 i 1000 kg.';
   static const repsMessage = 'Broj ponavljanja mora biti između 1 i 100.';
+  static const repsLeftMessage =
+      'Ponavljanja lijevo moraju biti između 1 i 100.';
+  static const repsRightMessage =
+      'Ponavljanja desno moraju biti između 1 i 100.';
   static const rirMessage = 'RIR mora biti između 0 i 10.';
 
   /// Reads a weight typed with a comma or a dot. Null when it is not a number.
@@ -30,8 +34,17 @@ abstract final class WorkoutValidators {
         : null;
   }
 
-  static String? reps(int? value) =>
-      value == null || value < minReps || value > maxReps ? repsMessage : null;
+  static String? reps(int? value) => _isRepCount(value) ? null : repsMessage;
+
+  /// The reps of one side of a unilateral set.
+  static String? repsLeft(int? value) =>
+      _isRepCount(value) ? null : repsLeftMessage;
+
+  static String? repsRight(int? value) =>
+      _isRepCount(value) ? null : repsRightMessage;
+
+  static bool _isRepCount(int? value) =>
+      value != null && value >= minReps && value <= maxReps;
 
   /// RIR may be left out.
   static String? rir(int? value) =>

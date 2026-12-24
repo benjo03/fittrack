@@ -251,6 +251,9 @@ public sealed class WorkoutService(
             SetType = request.SetType,
             WeightKg = request.WeightKg,
             Reps = request.Reps,
+            IsUnilateral = request.IsUnilateral,
+            RepsLeft = request.RepsLeft,
+            RepsRight = request.RepsRight,
             Rir = request.Rir,
         });
         await context.SaveChangesAsync(cancellationToken);
@@ -266,6 +269,9 @@ public sealed class WorkoutService(
         set.SetType = request.SetType;
         set.WeightKg = request.WeightKg;
         set.Reps = request.Reps;
+        set.IsUnilateral = request.IsUnilateral;
+        set.RepsLeft = request.RepsLeft;
+        set.RepsRight = request.RepsRight;
         set.Rir = request.Rir;
         await context.SaveChangesAsync(cancellationToken);
         return await ReadAsync(workoutId, cancellationToken);

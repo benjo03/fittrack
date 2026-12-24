@@ -165,6 +165,9 @@ class _ActiveWorkoutPageState extends State<ActiveWorkoutPage> {
         setType: values.setType,
         weightKg: values.weightKg,
         reps: values.reps,
+        isUnilateral: values.isUnilateral,
+        repsLeft: values.repsLeft,
+        repsRight: values.repsRight,
         rir: values.rir,
       );
       _apply(workout);
@@ -182,6 +185,9 @@ class _ActiveWorkoutPageState extends State<ActiveWorkoutPage> {
         setType: values.setType,
         weightKg: values.weightKg,
         reps: values.reps,
+        isUnilateral: values.isUnilateral,
+        repsLeft: values.repsLeft,
+        repsRight: values.repsRight,
         rir: values.rir,
       ),
     ),

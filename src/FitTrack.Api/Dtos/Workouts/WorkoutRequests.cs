@@ -40,7 +40,8 @@ public sealed class ReorderExercisesRequest
     public List<int> ExerciseIds { get; init; } = [];
 }
 
-public sealed class WorkoutSetRequest
+// A unilateral set carries RepsLeft and RepsRight and no Reps; any other set carries Reps only.
+public sealed class WorkoutSetRequest : IValidatableObject
 {
     [EnumDataType(typeof(SetType), ErrorMessage = WorkoutMessages.SetTypeInvalid)]
     public SetType SetType { get; init; }
@@ -49,10 +50,56 @@ public sealed class WorkoutSetRequest
     public decimal WeightKg { get; init; }
 
     [Range(PlanLimits.MinReps, PlanLimits.MaxReps, ErrorMessage = WorkoutMessages.Reps)]
-    public int Reps { get; init; }
+    public int? Reps { get; init; }
+
+    public bool IsUnilateral { get; init; }
+
+    [Range(PlanLimits.MinReps, PlanLimits.MaxReps, ErrorMessage = WorkoutMessages.RepsLeft)]
+    public int? RepsLeft { get; init; }
+
+    [Range(PlanLimits.MinReps, PlanLimits.MaxReps, ErrorMessage = WorkoutMessages.RepsRight)]
+    public int? RepsRight { get; init; }
 
     [Range(PlanLimits.MinRir, PlanLimits.MaxRir, ErrorMessage = WorkoutMessages.Rir)]
     public int? Rir { get; init; }
+
+    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    {
+        if (IsUnilateral)
+        {
+            if (RepsLeft is null)
+            {
+                yield return new ValidationResult(WorkoutMessages.RepsLeft, [nameof(RepsLeft)]);
+            }
+
+            if (RepsRight is null)
+            {
+                yield return new ValidationResult(WorkoutMessages.RepsRight, [nameof(RepsRight)]);
+            }
+
+            if (Reps is not null)
+            {
+                yield return new ValidationResult(WorkoutMessages.RepsNotForUnilateral, [nameof(Reps)]);
+            }
+
+            yield break;
+        }
+
+        if (Reps is null)
+        {
+            yield return new ValidationResult(WorkoutMessages.Reps, [nameof(Reps)]);
+        }
+
+        if (RepsLeft is not null)
+        {
+            yield return new ValidationResult(WorkoutMessages.SidesOnlyForUnilateral, [nameof(RepsLeft)]);
+        }
+
+        if (RepsRight is not null)
+        {
+            yield return new ValidationResult(WorkoutMessages.SidesOnlyForUnilateral, [nameof(RepsRight)]);
+        }
+    }
 }
 
 // EndedAt goes with the Custom end mode only: Now is the server's current time and LastSet the last completed set.

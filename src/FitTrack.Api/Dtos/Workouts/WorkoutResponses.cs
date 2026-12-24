@@ -35,6 +35,9 @@ public sealed record WorkoutSetResponse(
     SetType SetType,
     decimal WeightKg,
     int? Reps,
+    bool IsUnilateral,
+    int? RepsLeft,
+    int? RepsRight,
     int? Rir,
     DateTime? CompletedAt);
 

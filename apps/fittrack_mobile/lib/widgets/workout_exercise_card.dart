@@ -1,6 +1,7 @@
 import 'package:fittrack_shared/fittrack_shared.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'unilateral_sides.dart';
 import 'workout_number_field.dart';
 
 /// The values of one set as they are sent to the API.
@@ -10,11 +11,17 @@ class WorkoutSetValues {
     required this.weightKg,
     required this.reps,
     required this.rir,
+    this.isUnilateral = false,
+    this.repsLeft,
+    this.repsRight,
   });
 
   final String setType;
   final double weightKg;
   final int? reps;
+  final bool isUnilateral;
+  final int? repsLeft;
+  final int? repsRight;
   final int? rir;
 
   @override
@@ -23,10 +30,21 @@ class WorkoutSetValues {
       other.setType == setType &&
       other.weightKg == weightKg &&
       other.reps == reps &&
+      other.isUnilateral == isUnilateral &&
+      other.repsLeft == repsLeft &&
+      other.repsRight == repsRight &&
       other.rir == rir;
 
   @override
-  int get hashCode => Object.hash(setType, weightKg, reps, rir);
+  int get hashCode => Object.hash(
+    setType,
+    weightKg,
+    reps,
+    isUnilateral,
+    repsLeft,
+    repsRight,
+    rir,
+  );
 }
 
 /// What a card asks the page to do on the server. Each call changes the
@@ -101,6 +119,9 @@ class _Row {
     required this.type,
     this.weightText = '',
     this.reps,
+    this.isUnilateral = false,
+    this.repsLeft,
+    this.repsRight,
     this.rir,
     this.isCompleted = false,
   }) {
@@ -112,6 +133,9 @@ class _Row {
   String type;
   String weightText;
   int? reps;
+  bool isUnilateral;
+  int? repsLeft;
+  int? repsRight;
   int? rir;
   bool isCompleted;
   bool isSaving = false;
@@ -122,18 +146,29 @@ class _Row {
 
   double get weight => WorkoutValidators.parseWeight(weightText) ?? 0;
 
-  WorkoutSetValues get values =>
-      WorkoutSetValues(setType: type, weightKg: weight, reps: reps, rir: rir);
+  WorkoutSetValues get values => WorkoutSetValues(
+    setType: type,
+    weightKg: weight,
+    reps: isUnilateral ? null : reps,
+    isUnilateral: isUnilateral,
+    repsLeft: isUnilateral ? repsLeft : null,
+    repsRight: isUnilateral ? repsRight : null,
+    rir: rir,
+  );
 
   /// The first problem of the typed values, or null when they are valid.
   String? get validationError =>
       WorkoutValidators.weight(weightText) ??
-      WorkoutValidators.reps(reps) ??
+      (isUnilateral
+          ? WorkoutValidators.repsLeft(repsLeft) ??
+                WorkoutValidators.repsRight(repsRight)
+          : WorkoutValidators.reps(reps)) ??
       WorkoutValidators.rir(rir);
 }
 
 class _WorkoutExerciseCardState extends State<WorkoutExerciseCard> {
   static const _thumbnailSize = 40.0;
+  static const _sideGap = 4.0;
   static const _columns = [
     SetColumn('Kg', flex: 2),
     SetColumn('Ponavljanja', flex: 2),
@@ -152,12 +187,16 @@ class _WorkoutExerciseCardState extends State<WorkoutExerciseCard> {
           type: set.setType,
           weightText: _formatWeight(set.weightKg),
           reps: set.reps,
+          isUnilateral: set.isUnilateral,
+          repsLeft: set.repsLeft,
+          repsRight: set.repsRight,
           rir: set.rir,
           isCompleted: set.isCompleted,
         ),
     ];
     for (var i = rows.length; i < exercise.targets.length; i++) {
-      rows.add(_Row(type: exercise.targets[i].setType));
+      final target = exercise.targets[i];
+      rows.add(_Row(type: target.setType, isUnilateral: target.isUnilateral));
     }
     if (rows.isEmpty) {
       rows.add(_Row(type: SetTypes.normal));
@@ -184,6 +223,9 @@ class _WorkoutExerciseCardState extends State<WorkoutExerciseCard> {
           type: SetTypes.normal,
           weightText: last?.weightText ?? '',
           reps: last?.reps,
+          isUnilateral: last?.isUnilateral ?? false,
+          repsLeft: last?.repsLeft,
+          repsRight: last?.repsRight,
           rir: last?.rir,
         ),
       ),
@@ -255,17 +297,24 @@ class _WorkoutExerciseCardState extends State<WorkoutExerciseCard> {
       row.isSaving = true;
       row.error = null;
     });
+    final values = row.values;
     try {
-      await widget.actions.update(widget.exercise, id, row.values);
-      row.saved = row.values;
+      await widget.actions.update(widget.exercise, id, values);
+      row.saved = values;
     } on ApiException catch (error) {
       if (mounted) {
         setState(() => row.error = _messageOf(error));
       }
+      return;
     } finally {
       if (mounted) {
         setState(() => row.isSaving = false);
       }
+    }
+    // The row can change while the call runs, for example when the sides are
+    // switched off in a dialog that was already open. That change is saved too.
+    if (mounted && row.values != values) {
+      await _saveEdit(row);
     }
   }
 
@@ -276,6 +325,38 @@ class _WorkoutExerciseCardState extends State<WorkoutExerciseCard> {
           : SetTypes.warmUp,
     );
     _saveEdit(row);
+  }
+
+  /// Switching on fills both sides from the reps; switching off keeps the
+  /// higher side.
+  Future<void> _setUnilateral(_Row row, bool value) async {
+    if (!value) {
+      final confirmed = await confirmUnilateralOff(
+        context,
+        left: row.repsLeft,
+        right: row.repsRight,
+      );
+      if (!confirmed || !mounted) {
+        return;
+      }
+    }
+    setState(() {
+      if (value) {
+        row
+          ..repsLeft = row.reps
+          ..repsRight = row.reps
+          ..reps = null;
+      } else {
+        row
+          ..reps = higherSide(row.repsLeft, row.repsRight)
+          ..repsLeft = null
+          ..repsRight = null;
+      }
+      row
+        ..isUnilateral = value
+        ..error = null;
+    });
+    await _saveEdit(row);
   }
 
   void _showMessage(String message) {
@@ -464,6 +545,19 @@ class _WorkoutExerciseCardState extends State<WorkoutExerciseCard> {
           _removeCompleted(row);
         }
       },
+      footer: Tooltip(
+        message: row.isSaving
+            ? 'Čuvanje je u toku.'
+            : 'Unilateralna serija: ponavljanja za svaku stranu',
+        child: FilterChip(
+          label: const Text('Unilateralno'),
+          materialTapTargetSize: MaterialTapTargetSize.padded,
+          selected: row.isUnilateral,
+          onSelected: row.isSaving
+              ? null
+              : (value) => _setUnilateral(row, value),
+        ),
+      ),
       error: row.error,
       cells: [
         WorkoutNumberField(
@@ -477,15 +571,50 @@ class _WorkoutExerciseCardState extends State<WorkoutExerciseCard> {
           onChanged: (value) => row.weightText = value,
           onBlur: () => _saveEdit(row),
         ),
-        WorkoutNumberField(
-          initialText: row.reps?.toString() ?? '',
-          hint: targetReps,
-          semanticLabel: 'Broj ponavljanja, $name',
-          hasError:
-              row.error != null && WorkoutValidators.reps(row.reps) != null,
-          onChanged: (value) => row.reps = int.tryParse(value.trim()),
-          onBlur: () => _saveEdit(row),
-        ),
+        if (row.isUnilateral)
+          Row(
+            children: [
+              Expanded(
+                child: WorkoutNumberField(
+                  initialText: row.repsLeft?.toString() ?? '',
+                  label: 'L',
+                  hint: targetReps,
+                  semanticLabel: 'Ponavljanja lijevo, $name',
+                  hasError:
+                      row.error != null &&
+                      WorkoutValidators.repsLeft(row.repsLeft) != null,
+                  onChanged: (value) =>
+                      row.repsLeft = int.tryParse(value.trim()),
+                  onBlur: () => _saveEdit(row),
+                ),
+              ),
+              const SizedBox(width: _sideGap),
+              Expanded(
+                child: WorkoutNumberField(
+                  initialText: row.repsRight?.toString() ?? '',
+                  label: 'D',
+                  hint: targetReps,
+                  semanticLabel: 'Ponavljanja desno, $name',
+                  hasError:
+                      row.error != null &&
+                      WorkoutValidators.repsRight(row.repsRight) != null,
+                  onChanged: (value) =>
+                      row.repsRight = int.tryParse(value.trim()),
+                  onBlur: () => _saveEdit(row),
+                ),
+              ),
+            ],
+          )
+        else
+          WorkoutNumberField(
+            initialText: row.reps?.toString() ?? '',
+            hint: targetReps,
+            semanticLabel: 'Broj ponavljanja, $name',
+            hasError:
+                row.error != null && WorkoutValidators.reps(row.reps) != null,
+            onChanged: (value) => row.reps = int.tryParse(value.trim()),
+            onBlur: () => _saveEdit(row),
+          ),
         WorkoutNumberField(
           initialText: row.rir?.toString() ?? '',
           hint: target?.targetRir?.toString(),

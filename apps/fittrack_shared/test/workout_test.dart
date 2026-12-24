@@ -157,8 +157,48 @@ void main() {
       'setType': 'Normal',
       'weightKg': 62.5,
       'reps': 8,
+      'isUnilateral': false,
+      'repsLeft': null,
+      'repsRight': null,
       'rir': null,
     });
+  });
+
+  test('a unilateral set is sent and read with both sides', () async {
+    final service = serviceAnswering((_) => json(workoutJson));
+
+    await service.updateSet(
+      5,
+      11,
+      21,
+      setType: 'Normal',
+      weightKg: 20,
+      reps: null,
+      rir: null,
+      isUnilateral: true,
+      repsLeft: 8,
+      repsRight: 7,
+    );
+    final read = WorkoutSet.fromJson(const {
+      'id': 21,
+      'order': 0,
+      'setType': 'Normal',
+      'weightKg': 20,
+      'reps': null,
+      'isUnilateral': true,
+      'repsLeft': 8,
+      'repsRight': 7,
+    });
+
+    final body = jsonDecode(bodies['PUT /workouts/5/exercises/11/sets/21']!);
+    expect(
+      (body['reps'], body['isUnilateral'], body['repsLeft'], body['repsRight']),
+      (null, true, 8, 7),
+    );
+    expect(
+      (read.reps, read.isUnilateral, read.repsLeft, read.repsRight),
+      (null, true, 8, 7),
+    );
   });
 
   test('exercise, reorder, finish and discard calls', () async {
@@ -411,6 +451,8 @@ void main() {
       for (final text in [
         WorkoutValidators.weightMessage,
         WorkoutValidators.repsMessage,
+        WorkoutValidators.repsLeftMessage,
+        WorkoutValidators.repsRightMessage,
         WorkoutValidators.rirMessage,
       ]) {
         expect(messages, contains(text));

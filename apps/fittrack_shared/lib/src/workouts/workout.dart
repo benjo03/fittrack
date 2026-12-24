@@ -64,6 +64,9 @@ class WorkoutSet {
     required this.reps,
     required this.rir,
     required this.completedAt,
+    this.isUnilateral = false,
+    this.repsLeft,
+    this.repsRight,
   });
 
   factory WorkoutSet.fromJson(Map<String, dynamic> json) => switch (json) {
@@ -79,6 +82,9 @@ class WorkoutSet {
         setType: setType,
         weightKg: weightKg.toDouble(),
         reps: json['reps'] as int?,
+        isUnilateral: json['isUnilateral'] == true,
+        repsLeft: json['repsLeft'] as int?,
+        repsRight: json['repsRight'] as int?,
         rir: json['rir'] as int?,
         completedAt: json['completedAt'] is String
             ? parseServerTime(json['completedAt'] as String)
@@ -92,7 +98,12 @@ class WorkoutSet {
   final int order;
   final String setType;
   final double weightKg;
+
+  /// Null on a unilateral set, which has [repsLeft] and [repsRight] instead.
   final int? reps;
+  final bool isUnilateral;
+  final int? repsLeft;
+  final int? repsRight;
   final int? rir;
   final DateTime? completedAt;
 
@@ -234,7 +245,8 @@ class Workout {
   final DateTime startedAt;
   final DateTime? endedAt;
 
-  /// Completed sets without warm-ups, weight times reps, as the server counts it.
+  /// Completed sets without warm-ups, weight times reps (both sides of a
+  /// unilateral set), as the server counts it.
   final double volumeKg;
   final List<WorkoutExercise> exercises;
 

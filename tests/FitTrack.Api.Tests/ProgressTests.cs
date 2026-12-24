@@ -277,6 +277,46 @@ public sealed class ProgressTests
         Assert.Equal(9, items[1].GetProperty("maxReps").GetInt32());
     }
 
+    private static WorkoutSet DoneSides(decimal weight, int left, int right) => new()
+    {
+        WeightKg = weight,
+        IsUnilateral = true,
+        RepsLeft = left,
+        RepsRight = right,
+        CompletedAt = DateTime.UtcNow,
+    };
+
+    [Fact]
+    public async Task Weekly_volume_counts_both_sides_of_unilateral_sets()
+    {
+        await using var session = await StartAsync();
+        await LogAsync(session, At(ThisMonday, 1), session.PressId, [Done(20m, 10), DoneSides(20m, 8, 7)]);
+        await LogAsync(session, At(ThisMonday, 2), session.PullUpId, [DoneSides(10m, 6, 9)]);
+
+        var weeks = (await ReadAsync(session, $"{Volume}?weeks=4")).GetProperty("weeks").EnumerateArray().ToArray();
+
+        Assert.Equal([("Grudi", 500m), ("Leđa", 150m)], Groups(weeks[3]));
+    }
+
+    [Fact]
+    public async Task Records_take_the_higher_side_of_a_unilateral_set_and_never_the_sum()
+    {
+        await using var session = await StartAsync();
+        await LogAsync(session, At(Today, 1), session.PressId, [Done(20m, 10), DoneSides(30m, 8, 12)]);
+        await LogAsync(session, At(Today, 2), session.PullUpId, [DoneSides(20m, 8, 7)]);
+
+        var records = await ReadAsync(session, Records);
+
+        Assert.Equal(2, records.GetProperty("totalCount").GetInt32());
+        var items = records.GetProperty("items").EnumerateArray()
+            .Select(item => (
+                item.GetProperty("maxWeightKg").GetDecimal(),
+                item.GetProperty("maxReps").GetInt32(),
+                item.GetProperty("bestSetVolumeKg").GetDecimal()))
+            .ToArray();
+        Assert.Equal([(30m, 12, 360m), (20m, 8, 160m)], items);
+    }
+
     [Fact]
     public async Task Records_are_paged_with_a_capped_page_size()
     {

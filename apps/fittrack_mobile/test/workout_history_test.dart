@@ -289,7 +289,7 @@ void main() {
 
       await tester.tap(find.byTooltip('Izmijeni seriju').first);
       await tester.pumpAndSettle();
-      await tester.tap(find.byType(Switch));
+      await tester.tap(find.widgetWithText(SwitchListTile, 'Zagrijavanje'));
       await tester.tap(find.text('Sačuvaj seriju'));
       await tester.pumpAndSettle();
 

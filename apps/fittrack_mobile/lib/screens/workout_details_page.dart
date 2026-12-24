@@ -264,13 +264,17 @@ class _WorkoutDetailsPageState extends State<WorkoutDetailsPage> {
       if (!set.isCompleted) 'nije završena',
     ].join(' · ');
 
+    final reps = set.isUnilateral
+        ? 'L ${set.repsLeft} / D ${set.repsRight}'
+        : set.reps?.toString();
+
     return ListTile(
       contentPadding: EdgeInsets.zero,
       dense: true,
       title: Text(
-        set.reps == null
+        reps == null
             ? '${WorkoutFormat.weight(set.weightKg)} kg'
-            : '${WorkoutFormat.weight(set.weightKg)} kg × ${set.reps}',
+            : '${WorkoutFormat.weight(set.weightKg)} kg × $reps',
       ),
       subtitle: Text(details.isEmpty ? label : '$label · $details'),
       trailing: Row(

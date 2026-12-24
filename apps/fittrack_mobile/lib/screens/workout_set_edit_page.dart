@@ -3,9 +3,10 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../widgets/form_page.dart';
+import '../widgets/unilateral_sides.dart';
 
-/// Changes one set of a finished workout: weight, repetitions, RIR and whether
-/// it is a warm-up. The page closes with the workout the server answers with.
+/// Changes one set of a finished workout: weight, repetitions (per side when
+/// unilateral), RIR and whether it is a warm-up. The page closes with the workout the server answers with.
 class WorkoutSetEditPage extends StatefulWidget {
   const WorkoutSetEditPage({
     super.key,
@@ -44,12 +45,55 @@ class _WorkoutSetEditPageState extends State<WorkoutSetEditPage>
     text: widget.set.rir?.toString() ?? '',
   );
   late bool _isWarmUp = widget.set.isWarmUp;
+  late final _repsLeft = TextEditingController(
+    text: widget.set.repsLeft?.toString() ?? '',
+  );
+  late final _repsRight = TextEditingController(
+    text: widget.set.repsRight?.toString() ?? '',
+  );
+  late bool _isUnilateral = widget.set.isUnilateral;
 
   bool get _isDirty =>
       _weight.text != _initialWeight ||
       _reps.text != (widget.set.reps?.toString() ?? '') ||
+      _repsLeft.text != (widget.set.repsLeft?.toString() ?? '') ||
+      _repsRight.text != (widget.set.repsRight?.toString() ?? '') ||
       _rir.text != (widget.set.rir?.toString() ?? '') ||
-      _isWarmUp != widget.set.isWarmUp;
+      _isWarmUp != widget.set.isWarmUp ||
+      _isUnilateral != widget.set.isUnilateral;
+
+  static int? _number(TextEditingController field) =>
+      int.tryParse(field.text.trim());
+
+  /// Switching on fills both sides from the reps; switching off keeps the
+  /// higher side.
+  Future<void> _setUnilateral(bool value) async {
+    if (value) {
+      setState(() {
+        _repsLeft.text = _reps.text;
+        _repsRight.text = _reps.text;
+        _reps.clear();
+        _isUnilateral = true;
+      });
+      return;
+    }
+    final left = _number(_repsLeft);
+    final right = _number(_repsRight);
+    final confirmed = await confirmUnilateralOff(
+      context,
+      left: left,
+      right: right,
+    );
+    if (!confirmed || !mounted) {
+      return;
+    }
+    setState(() {
+      _reps.text = higherSide(left, right)?.toString() ?? '';
+      _repsLeft.clear();
+      _repsRight.clear();
+      _isUnilateral = false;
+    });
+  }
 
   String get _initialWeight =>
       widget.set.weightKg == 0 ? '' : WorkoutFormat.weight(widget.set.weightKg);
@@ -58,12 +102,14 @@ class _WorkoutSetEditPageState extends State<WorkoutSetEditPage>
   void dispose() {
     _weight.dispose();
     _reps.dispose();
+    _repsLeft.dispose();
+    _repsRight.dispose();
     _rir.dispose();
     super.dispose();
   }
 
   Future<void> _submit() => submitForm(
-    {'weightKg', 'reps', 'rir', 'setType'},
+    {'weightKg', 'reps', 'repsLeft', 'repsRight', 'rir', 'setType'},
     () async {
       final updated = await widget.service.updateSet(
         widget.workoutId,
@@ -71,7 +117,10 @@ class _WorkoutSetEditPageState extends State<WorkoutSetEditPage>
         widget.set.id,
         setType: _isWarmUp ? SetTypes.warmUp : SetTypes.normal,
         weightKg: WorkoutValidators.parseWeight(_weight.text) ?? 0,
-        reps: int.parse(_reps.text.trim()),
+        reps: _isUnilateral ? null : _number(_reps),
+        isUnilateral: _isUnilateral,
+        repsLeft: _isUnilateral ? _number(_repsLeft) : null,
+        repsRight: _isUnilateral ? _number(_repsRight) : null,
         rir: int.tryParse(_rir.text.trim()),
       );
       if (!mounted) {
@@ -88,6 +137,28 @@ class _WorkoutSetEditPageState extends State<WorkoutSetEditPage>
         );
       Navigator.of(context).pop(updated);
     },
+  );
+
+  Widget _buildRepsField(
+    TextEditingController controller,
+    String label,
+    String field,
+    String? Function(int?) validate,
+  ) => Padding(
+    key: ValueKey(field),
+    padding: const EdgeInsets.only(bottom: 16),
+    child: TextFormField(
+      controller: controller,
+      keyboardType: TextInputType.number,
+      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+      decoration: InputDecoration(
+        labelText: label,
+        helperText: 'Cijeli broj od 1 do 100.',
+        errorMaxLines: 3,
+      ),
+      validator: (value) =>
+          serverError(field) ?? validate(int.tryParse(value?.trim() ?? '')),
+    ),
   );
 
   @override
@@ -116,22 +187,30 @@ class _WorkoutSetEditPageState extends State<WorkoutSetEditPage>
                 serverError('weightKg') ?? WorkoutValidators.weight(value),
           ),
         ),
-        Padding(
-          padding: const EdgeInsets.only(bottom: 16),
-          child: TextFormField(
-            controller: _reps,
-            keyboardType: TextInputType.number,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            decoration: const InputDecoration(
-              labelText: 'Ponavljanja',
-              helperText: 'Cijeli broj od 1 do 100.',
-              errorMaxLines: 3,
-            ),
-            validator: (value) =>
-                serverError('reps') ??
-                WorkoutValidators.reps(int.tryParse(value?.trim() ?? '')),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Unilateralna serija'),
+          subtitle: const Text(
+            'Ponavljanja se upisuju posebno za lijevu i desnu stranu.',
           ),
+          value: _isUnilateral,
+          onChanged: isSending ? null : _setUnilateral,
         ),
+        if (_isUnilateral) ...[
+          _buildRepsField(
+            _repsLeft,
+            'Ponavljanja lijevo',
+            'repsLeft',
+            WorkoutValidators.repsLeft,
+          ),
+          _buildRepsField(
+            _repsRight,
+            'Ponavljanja desno',
+            'repsRight',
+            WorkoutValidators.repsRight,
+          ),
+        ] else
+          _buildRepsField(_reps, 'Ponavljanja', 'reps', WorkoutValidators.reps),
         Padding(
           padding: const EdgeInsets.only(bottom: 8),
           child: TextFormField(

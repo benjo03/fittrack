@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:fittrack_shared/fittrack_shared.dart';
@@ -69,6 +70,9 @@ class FakeWorkoutService extends WorkoutService {
   final calls = <String>[];
   final sentSets = <Map<String, Object?>>[];
   ApiException? failure;
+
+  /// Holds the answer of `updateSet` back until it completes.
+  Completer<void>? updateGate;
   int _nextSetId = 100;
 
   void _record(String call) {
@@ -91,7 +95,11 @@ class FakeWorkoutService extends WorkoutService {
       volumeKg: [
         for (final e in exercises)
           for (final s in e.sets)
-            if (s.isCompleted && !s.isWarmUp) s.weightKg * (s.reps ?? 0),
+            if (s.isCompleted && !s.isWarmUp)
+              s.weightKg *
+                  (s.isUnilateral
+                      ? (s.repsLeft ?? 0) + (s.repsRight ?? 0)
+                      : s.reps ?? 0),
       ].fold(0, (sum, value) => sum + value),
       exercises: exercises,
       routineUpdateOptions: old.routineUpdateOptions,
@@ -191,9 +199,17 @@ class FakeWorkoutService extends WorkoutService {
     required double weightKg,
     required int? reps,
     required int? rir,
+    bool isUnilateral = false,
+    int? repsLeft,
+    int? repsRight,
   }) async {
     _record('addSet $workoutExerciseId');
-    sentSets.add({'type': setType, 'weight': weightKg, 'reps': reps});
+    sentSets.add({
+      'type': setType,
+      'weight': weightKg,
+      'reps': reps,
+      if (isUnilateral) 'sides': (repsLeft, repsRight),
+    });
     return _changeSets(
       workoutExerciseId,
       (sets) => [
@@ -205,6 +221,9 @@ class FakeWorkoutService extends WorkoutService {
           weightKg: weightKg,
           reps: reps,
           rir: rir,
+          isUnilateral: isUnilateral,
+          repsLeft: repsLeft,
+          repsRight: repsRight,
           completedAt: null,
         ),
       ],
@@ -220,9 +239,18 @@ class FakeWorkoutService extends WorkoutService {
     required double weightKg,
     required int? reps,
     required int? rir,
+    bool isUnilateral = false,
+    int? repsLeft,
+    int? repsRight,
   }) async {
     _record('updateSet $setId');
-    sentSets.add({'type': setType, 'weight': weightKg, 'reps': reps});
+    await updateGate?.future;
+    sentSets.add({
+      'type': setType,
+      'weight': weightKg,
+      'reps': reps,
+      if (isUnilateral) 'sides': (repsLeft, repsRight),
+    });
     return _changeSets(
       workoutExerciseId,
       (sets) => [
@@ -235,6 +263,9 @@ class FakeWorkoutService extends WorkoutService {
                   weightKg: weightKg,
                   reps: reps,
                   rir: rir,
+                  isUnilateral: isUnilateral,
+                  repsLeft: repsLeft,
+                  repsRight: repsRight,
                   completedAt: s.completedAt,
                 )
               : s,
@@ -257,6 +288,9 @@ class FakeWorkoutService extends WorkoutService {
                   weightKg: s.weightKg,
                   reps: s.reps,
                   rir: s.rir,
+                  isUnilateral: s.isUnilateral,
+                  repsLeft: s.repsLeft,
+                  repsRight: s.repsRight,
                   completedAt: DateTime.now().toUtc(),
                 )
               : s,

@@ -63,6 +63,7 @@ class WorkoutService {
         }),
       );
 
+  /// A unilateral set takes [repsLeft] and [repsRight] and no [reps].
   Future<Workout> addSet(
     int id,
     int workoutExerciseId, {
@@ -70,10 +71,13 @@ class WorkoutService {
     required double weightKg,
     required int? reps,
     required int? rir,
+    bool isUnilateral = false,
+    int? repsLeft,
+    int? repsRight,
   }) async => Workout.fromJson(
     await _client.postObject(
       '$path/$id/exercises/$workoutExerciseId/sets',
-      _setBody(setType, weightKg, reps, rir),
+      _setBody(setType, weightKg, reps, rir, isUnilateral, repsLeft, repsRight),
     ),
   );
 
@@ -85,10 +89,13 @@ class WorkoutService {
     required double weightKg,
     required int? reps,
     required int? rir,
+    bool isUnilateral = false,
+    int? repsLeft,
+    int? repsRight,
   }) async => Workout.fromJson(
     await _client.putObject(
       '$path/$id/exercises/$workoutExerciseId/sets/$setId',
-      _setBody(setType, weightKg, reps, rir),
+      _setBody(setType, weightKg, reps, rir, isUnilateral, repsLeft, repsRight),
     ),
   );
 
@@ -149,5 +156,16 @@ class WorkoutService {
     double weightKg,
     int? reps,
     int? rir,
-  ) => {'setType': setType, 'weightKg': weightKg, 'reps': reps, 'rir': rir};
+    bool isUnilateral,
+    int? repsLeft,
+    int? repsRight,
+  ) => {
+    'setType': setType,
+    'weightKg': weightKg,
+    'reps': reps,
+    'isUnilateral': isUnilateral,
+    'repsLeft': repsLeft,
+    'repsRight': repsRight,
+    'rir': rir,
+  };
 }

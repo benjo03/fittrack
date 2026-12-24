@@ -24,6 +24,10 @@ public static class WorkoutMessages
     public const string ExerciseRequired = "Odaberite vježbu.";
     public const string Weight = "Težina mora biti između 0 i 1000 kg.";
     public const string Reps = "Broj ponavljanja mora biti između 1 i 100.";
+    public const string RepsLeft = "Ponavljanja lijevo moraju biti između 1 i 100.";
+    public const string RepsRight = "Ponavljanja desno moraju biti između 1 i 100.";
+    public const string RepsNotForUnilateral = "Za unilateralnu seriju unose se samo ponavljanja po stranama.";
+    public const string SidesOnlyForUnilateral = "Ponavljanja po stranama unose se samo za unilateralnu seriju.";
     public const string Rir = "RIR mora biti između 0 i 10.";
     public const string SetTypeInvalid = "Vrsta serije nije ispravna.";
 

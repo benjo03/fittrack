@@ -38,6 +38,9 @@ public static class WorkoutMappings
         set.SetType,
         set.WeightKg,
         set.Reps,
+        set.IsUnilateral,
+        set.RepsLeft,
+        set.RepsRight,
         set.Rir,
         set.CompletedAt);
 }

@@ -464,11 +464,12 @@ Mobile, client app only. While a workout is in progress, a bar above the bottom 
 - Goal: per-set left/right reps.
 - Backend: validation matching the check constraint, volume as sum of sides, records as best side, imbalance hint data.
 - Mobile: unilateral switch per set in plan builder, active workout and history edit; new set copies the toggle from the previous set of the same exercise; switch on prefills both sides from Reps; switch off keeps the higher value after a confirmation dialog.
+- Note, changed at approval: the plan builder keeps the per-exercise unilateral switch; imbalance hint data = left and right per set only; best set volume in records uses the higher side.
 - Checklist: C (constraint), F
 - Verify: tests for validation and volume; manual.
 
 **9.3 Previous performance** (1 day)
-- Backend: for all exercises in the active workout, one query for the last Completed workout's normal sets. Warm-up sets (`SetType.WarmUp`, exists since 5.3) are ignored when looking for the normal sets; the same query also returns them for the warm-up hints. `WorkoutHistorySeeder` (from 6.3) also seeds a few warm-up sets so they can be seen in the demo.
+- Backend: for all exercises in the active workout, one query for the last Completed workout's normal sets. Warm-up sets (`SetType.WarmUp`, exists since 5.3) are ignored when looking for the normal sets; the same query also returns them for the warm-up hints. `WorkoutHistorySeeder` (from 6.3) also seeds a few warm-up sets and a few unilateral sets so they can be seen in the demo (unilateral sets moved here from 9.2 at its approval).
 - Mobile: "Prošli put" next to each set.
 - Pre-filled hints: when a set row is added for an exercise the client has done before, weight and reps from the matching set of the last session are shown as translucent hint values. Set N gets the previous set N; extra sets get the last previous set; warm-up sets match warm-up sets by `SetType`; bodyweight exercises show no weight; unilateral handling as in 9.2. Marking the set as done accepts the hint and turns it into normal text; typing replaces it. Nothing is pre-filled the first time an exercise is done.
 - Weight sanity check: when a set is saved with a weight far above or below the average of the same exercise in the last 3 sessions (threshold as a named constant, about 50%), ask "Jesi li siguran da je ovo ispravna težina?" with "Potvrdi" and "Ispravi". It never blocks, needs at least 2 previous sessions, and skips bodyweight exercises and the first time.

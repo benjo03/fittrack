@@ -72,6 +72,7 @@ class SetRow extends StatelessWidget {
     required this.canRemove,
     required this.onRemove,
     required this.onRemoveBlocked,
+    this.footer,
     this.error,
     this.accessibilityActions = const {},
   }) : assert(columns.length == cells.length);
@@ -95,6 +96,9 @@ class SetRow extends StatelessWidget {
 
   /// Called when a swipe is refused because [canRemove] is false.
   final VoidCallback onRemoveBlocked;
+
+  /// A further control of the set, on its own line under the cells.
+  final Widget? footer;
 
   /// The message under the row, for example a validation error.
   final String? error;
@@ -128,6 +132,11 @@ class SetRow extends StatelessWidget {
                 const SizedBox(width: gap),
               ],
             ),
+            if (footer case final control?)
+              Padding(
+                padding: const EdgeInsets.only(left: numberWidth + gap),
+                child: Align(alignment: Alignment.centerLeft, child: control),
+              ),
             if (error case final message?)
               Padding(
                 padding: const EdgeInsets.only(top: 4, left: numberWidth),

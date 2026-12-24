@@ -16,6 +16,7 @@ class WorkoutNumberField extends StatefulWidget {
     required this.semanticLabel,
     this.isDecimal = false,
     this.hint,
+    this.label,
     this.hasError = false,
   });
 
@@ -25,6 +26,10 @@ class WorkoutNumberField extends StatefulWidget {
   final String semanticLabel;
   final bool isDecimal;
   final String? hint;
+
+  /// A short label that stays above the value, for a field that shares its
+  /// column with another one.
+  final String? label;
   final bool hasError;
 
   @override
@@ -84,8 +89,11 @@ class _WorkoutNumberFieldState extends State<WorkoutNumberField> {
             decoration: InputDecoration(
               isDense: true,
               hintText: widget.hint,
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 4,
+              labelText: widget.label,
+              floatingLabelBehavior: FloatingLabelBehavior.always,
+              floatingLabelAlignment: FloatingLabelAlignment.center,
+              contentPadding: EdgeInsets.symmetric(
+                horizontal: widget.label == null ? 4 : 2,
                 vertical: 10,
               ),
               error: widget.hasError ? const SizedBox.shrink() : null,
