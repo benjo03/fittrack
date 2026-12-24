@@ -462,6 +462,134 @@ public sealed partial class WorkoutTests
         Assert.Equal(HttpStatusCode.BadRequest, foreign.StatusCode);
     }
 
+    // ---------- unticking a completed set ----------
+
+    private static async Task<JsonElement> FirstSetAsync(HttpResponseMessage response)
+    {
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return (await response.ReadJsonAsync()).GetProperty("exercises")[0].GetProperty("sets")[0];
+    }
+
+    [Fact]
+    public async Task Unticking_keeps_the_values_and_ticking_again_gives_a_new_time()
+    {
+        await using var session = await StartAsync();
+        var id = await StartIdAsync(session);
+        var (exerciseId, setId) = await AddExerciseWithSetAsync(session, id, session.ExerciseIds[0]);
+        var path = $"{ApiRoutes.Workouts}/{id}/exercises/{exerciseId}/sets/{setId}/complete";
+        using var done = await SendAsync(session, HttpMethod.Post, path);
+        Assert.Equal(HttpStatusCode.OK, done.StatusCode);
+        var earlier = DateTime.UtcNow.AddHours(-1);
+        await session.App.WithDbAsync(async context =>
+        {
+            (await context.WorkoutSets.SingleAsync()).CompletedAt = earlier;
+            await context.SaveChangesAsync();
+        });
+
+        foreach (var _ in new[] { 1, 2 })
+        {
+            using var unticked = await SendAsync(session, HttpMethod.Delete, path);
+            var set = await FirstSetAsync(unticked);
+            Assert.Equal(JsonValueKind.Null, set.GetProperty("completedAt").ValueKind);
+            Assert.Equal(60m, set.GetProperty("weightKg").GetDecimal());
+            Assert.Equal(8, set.GetProperty("reps").GetInt32());
+            Assert.Equal(2, set.GetProperty("rir").GetInt32());
+        }
+
+        using var ticked = await SendAsync(session, HttpMethod.Post, path);
+        var again = (await FirstSetAsync(ticked)).GetProperty("completedAt").GetDateTime().ToUniversalTime();
+        Assert.True(again > earlier.AddMinutes(30));
+    }
+
+    [Fact]
+    public async Task An_unticked_set_does_not_count_after_the_workout_is_finished()
+    {
+        await using var session = await StartAsync();
+        var id = await StartIdAsync(session);
+        var (exerciseId, setId) = await AddExerciseWithSetAsync(session, id, session.ExerciseIds[0]);
+        var sets = $"{ApiRoutes.Workouts}/{id}/exercises/{exerciseId}/sets";
+        using var first = await SendAsync(session, HttpMethod.Post, $"{sets}/{setId}/complete");
+        using var added = await SendAsync(session, HttpMethod.Post, sets, body: SetBody(100m, 10));
+        var heavyId = (await added.ReadJsonAsync()).GetProperty("exercises")[0].GetProperty("sets")[1].GetProperty("id").GetInt32();
+        using var second = await SendAsync(session, HttpMethod.Post, $"{sets}/{heavyId}/complete");
+        using var unticked = await SendAsync(session, HttpMethod.Delete, $"{sets}/{heavyId}/complete");
+        Assert.Equal(HttpStatusCode.OK, unticked.StatusCode);
+        using var finished = await SendAsync(session, HttpMethod.Post, $"{ApiRoutes.Workouts}/{id}/finish", body: new { });
+        Assert.Equal(HttpStatusCode.OK, finished.StatusCode);
+
+        using var details = await SendAsync(session, HttpMethod.Get, $"{ApiRoutes.Workouts}/{id}");
+        var json = await details.ReadJsonAsync();
+        Assert.Equal(480m, json.GetProperty("volumeKg").GetDecimal());
+        Assert.Equal(2, json.GetProperty("exercises")[0].GetProperty("sets").GetArrayLength());
+
+        using var history = await SendAsync(session, HttpMethod.Get, $"{ApiRoutes.Workouts}/history");
+        var item = (await history.ReadJsonAsync()).GetProperty("items")[0];
+        Assert.Equal(1, item.GetProperty("completedSetCount").GetInt32());
+        Assert.Equal(480m, item.GetProperty("volumeKg").GetDecimal());
+
+        using var records = await SendAsync(session, HttpMethod.Get, $"{ApiRoutes.Progress}/records");
+        var record = (await records.ReadJsonAsync()).GetProperty("items")[0];
+        Assert.Equal(60m, record.GetProperty("maxWeightKg").GetDecimal());
+        Assert.Equal(480m, record.GetProperty("bestSetVolumeKg").GetDecimal());
+
+        using var volume = await SendAsync(session, HttpMethod.Get, $"{ApiRoutes.Progress}/volume");
+        var total = (await volume.ReadJsonAsync()).GetProperty("weeks").EnumerateArray()
+            .SelectMany(week => week.GetProperty("muscleGroups").EnumerateArray())
+            .Sum(group => group.GetProperty("volumeKg").GetDecimal());
+        Assert.Equal(480m, total);
+
+        var next = await StartIdAsync(session);
+        using var again = await SendAsync(session, HttpMethod.Post, $"{ApiRoutes.Workouts}/{next}/exercises", body: new { exerciseId = session.ExerciseIds[0] });
+        var previous = (await again.ReadJsonAsync()).GetProperty("exercises")[0].GetProperty("previous").GetProperty("sets");
+        Assert.Equal(1, previous.GetArrayLength());
+        Assert.Equal(60m, previous[0].GetProperty("weightKg").GetDecimal());
+    }
+
+    [Fact]
+    public async Task Unticking_the_only_completed_set_refuses_the_finish_and_brings_back_the_forgotten_flag()
+    {
+        await using var session = await StartAsync();
+        var id = await StartIdAsync(session);
+        await AddCompletedSetAsync(session, id);
+        await session.App.WithDbAsync(async context =>
+        {
+            (await context.WorkoutLogs.SingleAsync()).StartedAt = DateTime.UtcNow.AddDays(-1);
+            await context.SaveChangesAsync();
+        });
+        using var active = await SendAsync(session, HttpMethod.Get, $"{ApiRoutes.Workouts}/active");
+        var json = await active.ReadJsonAsync();
+        Assert.False(json.GetProperty("isForgotten").GetBoolean());
+        var exercise = json.GetProperty("exercises")[0];
+        var path = $"{ApiRoutes.Workouts}/{id}/exercises/{exercise.GetProperty("id").GetInt32()}/sets/{exercise.GetProperty("sets")[0].GetProperty("id").GetInt32()}/complete";
+
+        using var unticked = await SendAsync(session, HttpMethod.Delete, path);
+        Assert.True((await unticked.ReadJsonAsync()).GetProperty("isForgotten").GetBoolean());
+
+        using var finish = await SendAsync(session, HttpMethod.Post, $"{ApiRoutes.Workouts}/{id}/finish", body: new { });
+        Assert.Equal(HttpStatusCode.BadRequest, finish.StatusCode);
+        Assert.Equal(WorkoutMessages.NoCompletedSet, await DetailAsync(finish));
+    }
+
+    [Theory]
+    [InlineData("finish")]
+    [InlineData("discard")]
+    public async Task A_set_cannot_be_unticked_after_the_workout_is_over(string ending)
+    {
+        await using var session = await StartAsync();
+        var id = await StartIdAsync(session);
+        var (exerciseId, setId) = await AddExerciseWithSetAsync(session, id, session.ExerciseIds[0]);
+        var path = $"{ApiRoutes.Workouts}/{id}/exercises/{exerciseId}/sets/{setId}/complete";
+        using var done = await SendAsync(session, HttpMethod.Post, path);
+        using var ended = await SendAsync(session, HttpMethod.Post, $"{ApiRoutes.Workouts}/{id}/{ending}", body: new { });
+        Assert.Equal(HttpStatusCode.OK, ended.StatusCode);
+
+        using var response = await SendAsync(session, HttpMethod.Delete, path);
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Equal(WorkoutMessages.NotInProgress, await DetailAsync(response));
+        await session.App.WithDbAsync(async context => Assert.NotNull((await context.WorkoutSets.SingleAsync()).CompletedAt));
+    }
+
     // ---------- ownership ----------
 
     [Fact]
@@ -481,6 +609,7 @@ public sealed partial class WorkoutTests
             (HttpMethod.Put, $"{path}/exercises/{exerciseId}/sets/{setId}", SetBody()),
             (HttpMethod.Delete, $"{path}/exercises/{exerciseId}/sets/{setId}", null),
             (HttpMethod.Post, $"{path}/exercises/{exerciseId}/sets/{setId}/complete", null),
+            (HttpMethod.Delete, $"{path}/exercises/{exerciseId}/sets/{setId}/complete", null),
             (HttpMethod.Post, $"{path}/finish", new { }),
             (HttpMethod.Post, $"{path}/discard", null),
         };

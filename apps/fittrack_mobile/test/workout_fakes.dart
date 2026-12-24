@@ -287,6 +287,24 @@ class FakeWorkoutService extends WorkoutService {
   @override
   Future<Workout> completeSet(int id, int workoutExerciseId, int setId) async {
     _record('completeSet $setId');
+    return _setCompletion(workoutExerciseId, setId, DateTime.now().toUtc());
+  }
+
+  @override
+  Future<Workout> uncompleteSet(
+    int id,
+    int workoutExerciseId,
+    int setId,
+  ) async {
+    _record('uncompleteSet $setId');
+    return _setCompletion(workoutExerciseId, setId, null);
+  }
+
+  Workout _setCompletion(
+    int workoutExerciseId,
+    int setId,
+    DateTime? completedAt,
+  ) {
     return _changeSets(
       workoutExerciseId,
       (sets) => [
@@ -302,7 +320,7 @@ class FakeWorkoutService extends WorkoutService {
                   isUnilateral: s.isUnilateral,
                   repsLeft: s.repsLeft,
                   repsRight: s.repsRight,
-                  completedAt: DateTime.now().toUtc(),
+                  completedAt: completedAt,
                 )
               : s,
       ],

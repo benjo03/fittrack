@@ -54,6 +54,7 @@ class WorkoutSetActions {
     required this.add,
     required this.update,
     required this.complete,
+    required this.uncomplete,
     required this.remove,
     required this.onCompleted,
   });
@@ -68,6 +69,7 @@ class WorkoutSetActions {
   )
   update;
   final Future<void> Function(WorkoutExercise exercise, int setId) complete;
+  final Future<void> Function(WorkoutExercise exercise, int setId) uncomplete;
   final Future<void> Function(WorkoutExercise exercise, int setId) remove;
 
   /// Called after a set was completed, to start the rest timer.
@@ -77,8 +79,8 @@ class WorkoutSetActions {
 enum _CardAction { moveUp, moveDown, swap, remove }
 
 /// An exercise of the active workout with its set rows. A set is created on
-/// the server when it is completed (it needs its reps then), so a row that is
-/// not completed lives only on the phone until then.
+/// the server when it is completed (it needs its reps then), so a new row lives
+/// only on the phone until then. An unticked set stays on the server.
 class WorkoutExerciseCard extends StatefulWidget {
   const WorkoutExerciseCard({
     super.key,
@@ -152,7 +154,7 @@ class _Row {
   /// Raised to move the focus back to the weight field.
   int weightFocusRequest = 0;
 
-  /// The values the server has for a completed row.
+  /// The values the server has for a row with a [serverId].
   late WorkoutSetValues saved;
 
   double get weight => WorkoutValidators.parseWeight(weightText) ?? 0;
@@ -307,7 +309,10 @@ class _WorkoutExerciseCardState extends State<WorkoutExerciseCard> {
       row.error = null;
     });
     try {
-      if (_isUnusualWeight(row) && !await _confirmWeight(row)) {
+      // A weight the server already has was accepted before.
+      final isNewWeight =
+          row.serverId == null || row.weight != row.saved.weightKg;
+      if (isNewWeight && _isUnusualWeight(row) && !await _confirmWeight(row)) {
         return;
       }
       final values = row.values;
@@ -317,11 +322,11 @@ class _WorkoutExerciseCardState extends State<WorkoutExerciseCard> {
       } else {
         await widget.actions.update(widget.exercise, id, values);
       }
+      row.saved = values;
       await widget.actions.complete(widget.exercise, row.serverId!);
       row
         ..isCompleted = true
-        ..takesHints = false
-        ..saved = values;
+        ..takesHints = false;
       widget.actions.onCompleted();
     } on ApiException catch (error) {
       if (mounted) {
@@ -334,10 +339,34 @@ class _WorkoutExerciseCardState extends State<WorkoutExerciseCard> {
     }
   }
 
-  /// Saves an edit of a completed set when its field loses focus.
+  Future<void> _uncomplete(_Row row) async {
+    setState(() {
+      row.isSaving = true;
+      row.error = null;
+    });
+    try {
+      await widget.actions.uncomplete(widget.exercise, row.serverId!);
+      row.isCompleted = false;
+    } on ApiException catch (error) {
+      if (mounted) {
+        setState(() => row.error = _messageOf(error));
+      }
+      return;
+    } finally {
+      if (mounted) {
+        setState(() => row.isSaving = false);
+      }
+    }
+    // A field that lost focus during the call could not save.
+    if (mounted) {
+      await _saveEdit(row);
+    }
+  }
+
+  /// Saves an edit of a set the server has when its field loses focus.
   Future<void> _saveEdit(_Row row) async {
     final id = row.serverId;
-    if (!row.isCompleted || id == null || row.isSaving) {
+    if (id == null || row.isSaving) {
       return;
     }
     final problem = row.validationError;
@@ -430,26 +459,16 @@ class _WorkoutExerciseCardState extends State<WorkoutExerciseCard> {
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 
-  /// A row that was not completed is dropped at once. When the server already
-  /// has it (a failed completion), it is removed there too.
-  Future<void> _removeDraft(_Row row) async {
-    setState(() => _rows.remove(row));
-    final id = row.serverId;
-    if (id == null) {
-      return;
-    }
-    try {
-      await widget.actions.remove(widget.exercise, id);
-    } on ApiException catch (error) {
-      _showMessage(error.message);
-    }
-  }
+  /// A row the server does not have is dropped at once.
+  void _removeDraft(_Row row) => setState(() => _rows.remove(row));
 
-  Future<void> _removeCompleted(_Row row) async {
+  Future<void> _removeSaved(_Row row) async {
     final confirmed = await showConfirmDialog(
       context,
       title: 'Ukloniti seriju?',
-      message: 'Završena serija će biti uklonjena iz treninga.',
+      message: row.isCompleted
+          ? 'Završena serija će biti uklonjena iz treninga.'
+          : 'Serija će biti uklonjena iz treninga.',
       confirmLabel: 'Ukloni',
     );
     if (!confirmed || !mounted) {
@@ -610,11 +629,11 @@ class _WorkoutExerciseCardState extends State<WorkoutExerciseCard> {
       isWarmUp: row.type == SetTypes.warmUp,
       onToggleType: () => _toggleType(row),
       columns: _columns,
-      canRemove: !row.isCompleted && !row.isSaving,
+      canRemove: row.serverId == null && !row.isSaving,
       onRemove: () => _removeDraft(row),
       onRemoveBlocked: () {
-        if (row.isCompleted && !row.isSaving) {
-          _removeCompleted(row);
+        if (row.serverId != null && !row.isSaving) {
+          _removeSaved(row);
         }
       },
       footer: Tooltip(
@@ -700,13 +719,13 @@ class _WorkoutExerciseCardState extends State<WorkoutExerciseCard> {
           message: row.isSaving
               ? 'Čuvanje je u toku.'
               : row.isCompleted
-              ? 'Serija je završena.'
+              ? 'Poništi završetak serije'
               : 'Označi seriju završenom',
           child: Checkbox(
             value: row.isCompleted,
-            onChanged: row.isCompleted || row.isSaving
+            onChanged: row.isSaving
                 ? null
-                : (_) => _complete(row),
+                : (_) => row.isCompleted ? _uncomplete(row) : _complete(row),
           ),
         ),
       ],

@@ -72,6 +72,10 @@ public sealed class WorkoutsController(IWorkoutService service) : ControllerBase
     public async Task<ActionResult<WorkoutResponse>> CompleteSet(int id, int exerciseId, int setId, CancellationToken cancellationToken) =>
         await service.CompleteSetAsync(id, exerciseId, setId, cancellationToken);
 
+    [HttpDelete("{id:int}/exercises/{exerciseId:int}/sets/{setId:int}/complete")]
+    public async Task<ActionResult<WorkoutResponse>> UncompleteSet(int id, int exerciseId, int setId, CancellationToken cancellationToken) =>
+        await service.UncompleteSetAsync(id, exerciseId, setId, cancellationToken);
+
     [HttpPost("{id:int}/finish")]
     public async Task<ActionResult<WorkoutResponse>> Finish(int id, FinishWorkoutRequest request, CancellationToken cancellationToken) =>
         await service.FinishAsync(id, request, cancellationToken);

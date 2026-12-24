@@ -309,6 +309,17 @@ public sealed class WorkoutService(
         return await ReadAsync(workoutId, cancellationToken);
     }
 
+    // Only in a workout in progress. The values stay; completing the set again gives it a new time.
+    public async Task<WorkoutResponse> UncompleteSetAsync(int workoutId, int exerciseId, int setId, CancellationToken cancellationToken)
+    {
+        var log = await LoadForEditAsync(workoutId, cancellationToken);
+        var set = FindSet(FindExercise(log, exerciseId), setId);
+
+        set.CompletedAt = null;
+        await context.SaveChangesAsync(cancellationToken);
+        return await ReadAsync(workoutId, cancellationToken);
+    }
+
     public async Task<WorkoutResponse> FinishAsync(int workoutId, FinishWorkoutRequest request, CancellationToken cancellationToken)
     {
         var log = await LoadForEditAsync(workoutId, cancellationToken);

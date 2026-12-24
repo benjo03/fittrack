@@ -34,6 +34,8 @@ public interface IWorkoutService
 
     Task<WorkoutResponse> CompleteSetAsync(int workoutId, int exerciseId, int setId, CancellationToken cancellationToken);
 
+    Task<WorkoutResponse> UncompleteSetAsync(int workoutId, int exerciseId, int setId, CancellationToken cancellationToken);
+
     Task<WorkoutResponse> FinishAsync(int workoutId, FinishWorkoutRequest request, CancellationToken cancellationToken);
 
     Task<WorkoutResponse> UpdateEndTimeAsync(int workoutId, UpdateWorkoutEndRequest request, CancellationToken cancellationToken);

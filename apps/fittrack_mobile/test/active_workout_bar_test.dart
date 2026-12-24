@@ -80,6 +80,17 @@ class _Server {
       }
       return answer == null ? http.Response('', 204) : _json(answer);
     }
+    if (request.method == 'DELETE' && path.endsWith('/complete')) {
+      final setId = int.parse(request.url.pathSegments.reversed.elementAt(1));
+      for (final exercise in active!['exercises'] as List) {
+        for (final set in (exercise as Map)['sets'] as List) {
+          if ((set as Map)['id'] == setId) {
+            set['completedAt'] = null;
+          }
+        }
+      }
+      return _json(active!);
+    }
     if (path == '/workouts' && request.method == 'POST') {
       return _json(active = _workout(exercises: []), 201);
     }
@@ -347,6 +358,27 @@ void main() {
 
     expect(find.text('Server nije dostupan.'), findsWidgets);
     expect(find.byType(ActiveWorkoutPage), findsNothing);
+    expect(_inBar('Čučanj'), findsOneWidget);
+  });
+
+  testWidgets('unticking the latest set moves the current exercise back', (
+    tester,
+  ) async {
+    final app = _App(
+      active: _workout(
+        exercises: [
+          _exercise(1, 'Čučanj', [_set(1, minute: 1)]),
+          _exercise(2, 'Potisak', [_set(2, minute: 9)]),
+        ],
+      ),
+    );
+    await app.pump(tester);
+    expect(_inBar('Potisak'), findsOneWidget);
+
+    await _tap(tester, _bar);
+    await _tap(tester, find.byType(Checkbox).at(1));
+    await _tap(tester, find.byTooltip('Nazad'));
+
     expect(_inBar('Čučanj'), findsOneWidget);
   });
 

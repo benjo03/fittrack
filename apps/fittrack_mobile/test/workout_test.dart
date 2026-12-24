@@ -159,10 +159,170 @@ void main() {
     expect(finish.onPressed, isNotNull);
     final checkbox = tester.widget<Checkbox>(find.byType(Checkbox));
     expect(checkbox.value, isTrue);
-    expect(checkbox.onChanged, isNull);
+    expect(checkbox.onChanged, isNotNull);
 
     await tester.tap(find.text('Preskoči'));
     await tester.pump();
+  });
+
+  group('untick a completed set', () {
+    bool isTicked(WidgetTester tester) =>
+        tester.widget<Checkbox>(find.byType(Checkbox)).value!;
+
+    Future<void> tick(WidgetTester tester) async {
+      await tester.tap(find.byType(Checkbox));
+      await tester.pumpAndSettle();
+    }
+
+    Workout withDoneSet({PreviousPerformance? previous}) => makeWorkout(
+      exercises: [
+        workoutExercise(1, 'Čučanj', sets: [doneSet(10)], previous: previous),
+      ],
+    );
+
+    Future<void> swipe(WidgetTester tester) async {
+      await tester.drag(find.byType(Dismissible), const Offset(-600, 0));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('unticks, keeps the values, stops counting and can be ticked '
+        'again', (tester) async {
+      final host = await pumpActive(tester, workout: withDoneSet());
+
+      await tick(tester);
+
+      expect(host.service.calls, ['uncompleteSet 10']);
+      expect(isTicked(tester), isFalse);
+      expect(find.text('60'), findsOneWidget);
+      expect(find.text('8'), findsOneWidget);
+      expect(find.textContaining('serija: 0'), findsOneWidget);
+      final finish = tester.widget<FilledButton>(
+        find.widgetWithText(FilledButton, 'Završi'),
+      );
+      expect(finish.onPressed, isNull);
+
+      await tick(tester);
+
+      expect(host.service.calls, [
+        'uncompleteSet 10',
+        'updateSet 10',
+        'completeSet 10',
+      ]);
+      expect(isTicked(tester), isTrue);
+    });
+
+    testWidgets('the rest timer starts on a tick, never on an untick, and a '
+        'running one keeps running', (tester) async {
+      await pumpActive(
+        tester,
+        workout: withDoneSet(),
+        preference: MemoryRestTimerPreference(isEnabled: true),
+      );
+
+      await tick(tester);
+      expect(find.textContaining('Odmor: '), findsNothing);
+      await tick(tester);
+      expect(find.textContaining('Odmor: '), findsOneWidget);
+      await tick(tester);
+      expect(find.textContaining('Odmor: '), findsOneWidget);
+
+      await tester.tap(find.text('Preskoči'));
+      await tester.pump();
+    });
+
+    testWidgets('a failed untick keeps the tick and shows the message', (
+      tester,
+    ) async {
+      final host = await pumpActive(tester, workout: withDoneSet());
+      host.service.failure = const ApiException('Trening je već završen.');
+
+      await tick(tester);
+
+      expect(isTicked(tester), isTrue);
+      expect(find.text('Trening je već završen.'), findsOneWidget);
+    });
+
+    testWidgets('an edit of an unticked set is saved when the field loses '
+        'focus', (tester) async {
+      final host = await pumpActive(tester, workout: withDoneSet());
+      await tick(tester);
+
+      await type(tester, find.byType(TextField).at(1), '9');
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pumpAndSettle();
+
+      expect(host.service.calls, ['uncompleteSet 10', 'updateSet 10']);
+      expect(host.service.sentSets.single['reps'], 9);
+      expect(isTicked(tester), isFalse);
+    });
+
+    testWidgets('ticking an unchanged weight again asks no weight question', (
+      tester,
+    ) async {
+      final host = await pumpActive(
+        tester,
+        // 60 kg is outside the usual 20 to 30 kg.
+        workout: withDoneSet(
+          previous: const PreviousPerformance(
+            sets: [],
+            minUsualWeightKg: 20,
+            maxUsualWeightKg: 30,
+          ),
+        ),
+      );
+
+      await tick(tester);
+      await tick(tester);
+
+      expect(find.text('Provjerite težinu'), findsNothing);
+      expect(isTicked(tester), isTrue);
+
+      await tick(tester);
+      await type(tester, find.byType(TextField).at(0), '90');
+      await tick(tester);
+
+      expect(find.text('Provjerite težinu'), findsOneWidget);
+      expect(
+        host.service.calls.where((call) => call.startsWith('completeSet')),
+        hasLength(1),
+      );
+    });
+
+    testWidgets('swiping an unticked saved set asks before it is deleted', (
+      tester,
+    ) async {
+      final host = await pumpActive(tester, workout: withDoneSet());
+      await tick(tester);
+
+      await swipe(tester);
+      expect(find.text('Ukloniti seriju?'), findsOneWidget);
+      expect(
+        find.text('Serija će biti uklonjena iz treninga.'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Otkaži'));
+      await tester.pumpAndSettle();
+      expect(host.service.calls, ['uncompleteSet 10']);
+      expect(find.byType(Checkbox), findsOneWidget);
+
+      await swipe(tester);
+      await tester.tap(find.widgetWithText(FilledButton, 'Ukloni'));
+      await tester.pumpAndSettle();
+
+      expect(host.service.calls, ['uncompleteSet 10', 'removeSet 10']);
+      expect(find.byType(Checkbox), findsNothing);
+    });
+
+    testWidgets('a row that is only on the phone is removed without a '
+        'question', (tester) async {
+      final host = await pumpActive(tester);
+
+      await swipe(tester);
+
+      expect(find.text('Ukloniti seriju?'), findsNothing);
+      expect(find.byType(Checkbox), findsNothing);
+      expect(host.service.calls, isEmpty);
+    });
   });
 
   testWidgets('by default completing a set starts no rest timer and does not '

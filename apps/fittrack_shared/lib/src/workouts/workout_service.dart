@@ -110,6 +110,10 @@ class WorkoutService {
         ),
       );
 
+  /// Marks a completed set as not completed; its values stay.
+  Future<Workout> uncompleteSet(int id, int workoutExerciseId, int setId) =>
+      _delete('$path/$id/exercises/$workoutExerciseId/sets/$setId/complete');
+
   /// Replaces the exercise in place; its logged sets are discarded.
   Future<Workout> swapExercise(
     int id,

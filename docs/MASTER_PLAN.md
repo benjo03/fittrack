@@ -356,6 +356,7 @@ Mobile, client app only. While a workout is in progress, a bar above the bottom 
 In a workout in progress a completed set can be unticked and ticked again. Unticking marks the set as not completed on the server and keeps its values; it no longer counts for volume, records, previous performance, the forgotten-workout check, the current exercise on the workout bar and the rule that a workout needs a completed set to be finished. Ticking again completes it with a new completion time and starts the rest timer as today; unticking never starts it. History edit is unchanged. The plan must first report how ticking, unticking and finishing with unticked sets work today, and list every place that reads a set's completion time.
 - Checklist: C, D, F
 - Verify: API tests (untick, tick again, counts in volume, records, previous performance, forgotten flag, finish with only unticked sets refused, other user 404), widget tests, manual check on the emulator.
+- Dependencies: 5.3, 5.2b, 9.1, 9.3.
 
 **5.4 Swap exercise in a workout** (1 day, added 2026-12-21, **voluntary extra: not required by the syllabus**)
 - Goal: during a workout the client replaces an exercise with another one without losing its place.

@@ -145,12 +145,14 @@ void main() {
       rir: 1,
     );
     await service.completeSet(5, 11, 21);
+    await service.uncompleteSet(5, 11, 21);
     await service.removeSet(5, 11, 21);
 
     expect(requests.map((r) => '${r.method} ${r.url.path}'), [
       'POST /workouts/5/exercises/11/sets',
       'PUT /workouts/5/exercises/11/sets/21',
       'POST /workouts/5/exercises/11/sets/21/complete',
+      'DELETE /workouts/5/exercises/11/sets/21/complete',
       'DELETE /workouts/5/exercises/11/sets/21',
     ]);
     expect(jsonDecode(bodies['POST /workouts/5/exercises/11/sets']!), {

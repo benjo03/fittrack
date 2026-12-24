@@ -194,6 +194,9 @@ class _ActiveWorkoutPageState extends State<ActiveWorkoutPage> {
     complete: (exercise, setId) async => _apply(
       await widget.service.completeSet(_workout.id, exercise.id, setId),
     ),
+    uncomplete: (exercise, setId) async => _apply(
+      await widget.service.uncompleteSet(_workout.id, exercise.id, setId),
+    ),
     remove: (exercise, setId) async =>
         _apply(await widget.service.removeSet(_workout.id, exercise.id, setId)),
     onCompleted: _restTimer.start,
