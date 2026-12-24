@@ -6,13 +6,14 @@ import '../widgets/latest_news_section.dart';
 import '../widgets/progress_card.dart';
 import '../widgets/recommendation_card.dart';
 import '../widgets/workout_card.dart';
+import '../workout/active_workout_controller.dart';
 
 class ClientHomeScreen extends StatefulWidget {
   const ClientHomeScreen({
     super.key,
     required this.user,
     required this.news,
-    required this.workouts,
+    required this.activeWorkout,
     required this.clientPlans,
     required this.personalPlans,
     required this.exercises,
@@ -26,7 +27,7 @@ class ClientHomeScreen extends StatefulWidget {
 
   final User user;
   final NewsService news;
-  final WorkoutService workouts;
+  final ActiveWorkoutController activeWorkout;
   final ClientPlanService clientPlans;
   final PersonalPlanService personalPlans;
   final ExerciseService exercises;
@@ -44,6 +45,19 @@ class ClientHomeScreen extends StatefulWidget {
 class _ClientHomeScreenState extends State<ClientHomeScreen> {
   // A new key makes the recommendation card read the server again.
   int _recommendationVersion = 0;
+
+  // The workout page may also be opened from the bar below this screen.
+  @override
+  void initState() {
+    super.initState();
+    widget.activeWorkout.pageClosed.addListener(_refreshRecommendation);
+  }
+
+  @override
+  void dispose() {
+    widget.activeWorkout.pageClosed.removeListener(_refreshRecommendation);
+    super.dispose();
+  }
 
   void _refreshRecommendation() {
     if (mounted) {
@@ -66,7 +80,7 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
         const Text('Prijavljeni ste kao klijent.'),
         const SizedBox(height: 24),
         WorkoutCard(
-          service: widget.workouts,
+          controller: widget.activeWorkout,
           clientPlans: widget.clientPlans,
           personalPlans: widget.personalPlans,
           exercises: widget.exercises,

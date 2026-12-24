@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:fittrack_shared/fittrack_shared.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../widgets/active_workout_bar.dart';
 import '../widgets/chat_icon_button.dart';
+import '../workout/active_workout_controller.dart';
 import 'account_screen.dart';
 import 'chat_page.dart';
 import 'client_home_screen.dart';
@@ -95,9 +97,21 @@ class _HomeShellState extends State<HomeShell> {
     ReferenceDataService.equipmentTypesPath,
   );
 
+  // Only a client logs workouts.
+  ActiveWorkoutController? _activeWorkout;
+  AppLifecycleListener? _lifecycle;
+
   @override
   void initState() {
     super.initState();
+    if (widget.session.user?.role == AppRoles.client) {
+      final activeWorkout = ActiveWorkoutController(_workouts);
+      _activeWorkout = activeWorkout;
+      _lifecycle = AppLifecycleListener(
+        onShow: () => unawaited(activeWorkout.refresh()),
+      );
+      unawaited(activeWorkout.refresh());
+    }
     _clientPlans.changed.addListener(_onPurchaseChanged);
     unawaited(_notifications.start());
     unawaited(_chat.start());
@@ -105,6 +119,8 @@ class _HomeShellState extends State<HomeShell> {
 
   @override
   void dispose() {
+    _lifecycle?.dispose();
+    _activeWorkout?.dispose();
     _clientPlans.changed.removeListener(_onPurchaseChanged);
     _chat.dispose();
     unawaited(_chatLink.stop());
@@ -271,6 +287,7 @@ class _HomeShellState extends State<HomeShell> {
 
     final tabs = _tabsFor(user.role);
     final tab = tabs[_index];
+    final activeWorkout = _activeWorkout;
 
     return Scaffold(
       appBar: PageAppBar(
@@ -302,7 +319,7 @@ class _HomeShellState extends State<HomeShell> {
         (_Tab.home, _) => ClientHomeScreen(
           user: user,
           news: _news,
-          workouts: _workouts,
+          activeWorkout: activeWorkout!,
           clientPlans: _clientPlans,
           personalPlans: _personalPlans,
           exercises: _exercises,
@@ -349,16 +366,28 @@ class _HomeShellState extends State<HomeShell> {
           profile: _profile,
         ),
       },
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _index,
-        onDestinationSelected: (index) => setState(() => _index = index),
-        destinations: [
-          for (final item in tabs)
-            NavigationDestination(
-              icon: Icon(_icons[item]!.$1),
-              selectedIcon: Icon(_icons[item]!.$2),
-              label: item == _Tab.clients ? 'Klijenti' : _titles[item]!,
+      bottomNavigationBar: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (activeWorkout != null)
+            ActiveWorkoutBar(
+              controller: activeWorkout,
+              exercises: _exercises,
+              muscleGroups: _muscleGroups,
+              equipmentTypes: _equipmentTypes,
             ),
+          NavigationBar(
+            selectedIndex: _index,
+            onDestinationSelected: (index) => setState(() => _index = index),
+            destinations: [
+              for (final item in tabs)
+                NavigationDestination(
+                  icon: Icon(_icons[item]!.$1),
+                  selectedIcon: Icon(_icons[item]!.$2),
+                  label: item == _Tab.clients ? 'Klijenti' : _titles[item]!,
+                ),
+            ],
+          ),
         ],
       ),
     );

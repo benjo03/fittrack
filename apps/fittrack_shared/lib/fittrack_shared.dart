@@ -25,6 +25,7 @@ export 'src/exercises/exercise.dart';
 export 'src/exercises/exercise_service.dart';
 export 'src/exercises/image_formats.dart';
 export 'src/formatting/date_format.dart';
+export 'src/formatting/elapsed_format.dart';
 export 'src/formatting/price_format.dart';
 export 'src/formatting/rating_format.dart';
 export 'src/formatting/reps_format.dart';

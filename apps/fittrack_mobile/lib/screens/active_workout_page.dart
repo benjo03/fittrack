@@ -117,17 +117,8 @@ class _ActiveWorkoutPageState extends State<ActiveWorkoutPage> {
     super.dispose();
   }
 
-  // The start comes from the server; the phone clock may be a little behind
-  // it, so the time never goes below zero.
   void _updateElapsed() {
-    final elapsed = DateTime.now().toUtc().difference(_workout.startedAt);
-    _elapsed = elapsed.isNegative ? Duration.zero : elapsed;
-  }
-
-  static String _formatElapsed(Duration value) {
-    String two(int number) => number.toString().padLeft(2, '0');
-    return '${value.inHours}:${two(value.inMinutes % 60)}:'
-        '${two(value.inSeconds % 60)}';
+    _elapsed = DateTime.now().toUtc().difference(_workout.startedAt);
   }
 
   void _apply(Workout workout) {
@@ -331,8 +322,7 @@ class _ActiveWorkoutPageState extends State<ActiveWorkoutPage> {
     final confirmed = await showConfirmDialog(
       context,
       title: 'Završiti trening?',
-      message:
-          'Trajanje: ${_formatElapsed(_elapsed)}. Završenih serija: $sets.',
+      message: 'Trajanje: ${formatElapsed(_elapsed)}. Završenih serija: $sets.',
       confirmLabel: 'Završi',
     );
     if (!confirmed || !mounted) {
@@ -436,7 +426,7 @@ class _ActiveWorkoutPageState extends State<ActiveWorkoutPage> {
             children: [
               Expanded(
                 child: Text(
-                  '${_formatElapsed(_elapsed)} · '
+                  '${formatElapsed(_elapsed)} · '
                   'serija: ${_workout.completedSetCount}',
                   style: theme.textTheme.titleLarge,
                 ),

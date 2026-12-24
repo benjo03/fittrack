@@ -340,6 +340,7 @@ Includes the base of should-have 1 (StartedAt/EndedAt, statuses, one active work
 
 **5.2b Active workout bar** (0.5 day, added 2026-12-24)
 Mobile, client app only. While a workout is in progress, a bar above the bottom navigation on every client tab shows a green dot, "Trening", the live elapsed time since the start (updates every second) and the current exercise: the first exercise with an unfinished set, otherwise the last one. It is hidden on the active workout screen itself. Tapping it opens the workout exactly like "Nastavi trening" (the workout is read again, so the forgotten-workout prompt from 9.1 still appears). There is no discard button on the bar. The state is read after login and when the app returns from the background, refreshed after start, finish, discard and when returning from the workout screen, and cleared on logout. No API, migration or package change.
+- Note, changed at approval: the current exercise is the exercise of the latest completed set (the first one when none is completed); the dot uses the theme primary color.
 - Checklist: F
 - Verify: widget tests (shown and hidden, tap opens the workout, time updates, exercise choice, hidden on the workout screen, cleared on logout); manual check on the emulator.
 

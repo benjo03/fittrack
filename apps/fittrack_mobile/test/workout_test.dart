@@ -1,3 +1,4 @@
+import 'package:fittrack_mobile/workout/active_workout_controller.dart';
 import 'package:fittrack_mobile/screens/active_workout_page.dart';
 import 'package:fittrack_mobile/screens/client_home_screen.dart';
 import 'package:fittrack_mobile/screens/custom_exercise_page.dart';
@@ -809,7 +810,7 @@ void main() {
                 role: AppRoles.client,
               ),
               news: _NoNews(),
-              workouts: service,
+              activeWorkout: ActiveWorkoutController(service),
               clientPlans: FakeBoughtPlans(),
               personalPlans: FakeOwnPlans(),
               exercises: FakeWorkoutExercises(),

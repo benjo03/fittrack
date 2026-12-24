@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:fittrack_mobile/workout/active_workout_controller.dart';
 import 'package:fittrack_mobile/screens/client_home_screen.dart';
 import 'package:fittrack_mobile/widgets/latest_news_section.dart';
 import 'package:fittrack_mobile/screens/news_list_page.dart';
@@ -97,7 +98,7 @@ Future<void> pumpHome(WidgetTester tester, NewsService service) async {
         body: ClientHomeScreen(
           user: client(),
           news: service,
-          workouts: FakeWorkoutService(),
+          activeWorkout: ActiveWorkoutController(FakeWorkoutService()),
           clientPlans: FakeBoughtPlans(),
           personalPlans: FakeOwnPlans(),
           exercises: FakeWorkoutExercises(),
