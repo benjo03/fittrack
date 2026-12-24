@@ -15,6 +15,7 @@ public class WorkoutLog
     public WorkoutLogStatus Status { get; set; }
     public DateTime StartedAt { get; set; }
     public DateTime? EndedAt { get; set; }
+    // "Original" is the end the system would have recorded without the correction; both stay null for an uncorrected end.
     public DateTime? OriginalEndedAt { get; set; }
     public DateTime? EndAdjustedAt { get; set; }
     public DateTime CreatedAt { get; set; }

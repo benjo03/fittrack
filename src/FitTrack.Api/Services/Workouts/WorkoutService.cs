@@ -6,8 +6,10 @@ using FitTrack.Api.Dtos.Workouts;
 using FitTrack.Api.Entities;
 using FitTrack.Api.Entities.Enums;
 using FitTrack.Api.Exceptions;
+using FitTrack.Api.Options;
 using FitTrack.Api.Services.CurrentUser;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace FitTrack.Api.Services.Workouts;
 
@@ -15,6 +17,7 @@ public sealed class WorkoutService(
     FitTrackDbContext context,
     ICurrentUserService currentUser,
     IWorkoutStateMachine stateMachine,
+    IOptions<BusinessRulesOptions> rules,
     ILogger<WorkoutService> logger) : IWorkoutService
 {
     public async Task<WorkoutResponse> StartAsync(StartWorkoutRequest request, CancellationToken cancellationToken)
@@ -312,7 +315,12 @@ public sealed class WorkoutService(
 
         var routineUpdates = request.UpdateRoutine ? await LoadRoutineUpdatesAsync(log, cancellationToken) : [];
 
-        var endedAt = request.EndedAt is { } value ? AsUtc(value) : (DateTime?)null;
+        var endedAt = request.EndMode switch
+        {
+            WorkoutEndMode.Custom => AsUtc(request.EndedAt!.Value),
+            WorkoutEndMode.LastSet => completedTimes.Max(),
+            _ => (DateTime?)null,
+        };
         stateMachine.Apply(log, WorkoutLogStatus.Completed, currentUser.UserId, DateTime.UtcNow, endedAt, completedTimes.Max());
         foreach (var update in routineUpdates)
         {
@@ -327,6 +335,23 @@ public sealed class WorkoutService(
             currentUser.UserId,
             workoutId,
             routineUpdates.Count);
+        return await ReadAsync(workoutId, cancellationToken);
+    }
+
+    public async Task<WorkoutResponse> UpdateEndTimeAsync(int workoutId, UpdateWorkoutEndRequest request, CancellationToken cancellationToken)
+    {
+        var userId = currentUser.UserId;
+        var log = await context.WorkoutLogs
+            .AsSplitQuery()
+            .Include(item => item.Exercises).ThenInclude(exercise => exercise.Sets)
+            .SingleOrDefaultAsync(item => item.Id == workoutId && item.UserId == userId, cancellationToken)
+            ?? throw new NotFoundException(WorkoutMessages.NotFound);
+
+        var lastSet = log.Exercises.SelectMany(exercise => exercise.Sets).Max(set => set.CompletedAt);
+        stateMachine.AdjustEnd(log, userId, DateTime.UtcNow, AsUtc(request.EndedAt!.Value), lastSet);
+        await SaveStatusChangeAsync(cancellationToken);
+
+        logger.LogInformation("User {UserId} set the end time of workout {WorkoutId}", userId, workoutId);
         return await ReadAsync(workoutId, cancellationToken);
     }
 
@@ -460,7 +485,19 @@ public sealed class WorkoutService(
                 .ToListAsync(cancellationToken);
         }
 
-        return WorkoutMappings.ToResponse(log, targets, options);
+        return WorkoutMappings.ToResponse(log, targets, options, IsForgotten(log, DateTime.UtcNow));
+    }
+
+    // In progress and idle for longer than the configured time, counted from the last completed set or the start.
+    private bool IsForgotten(WorkoutLog log, DateTime now)
+    {
+        if (log.Status != WorkoutLogStatus.InProgress)
+        {
+            return false;
+        }
+
+        var lastActivity = log.Exercises.SelectMany(exercise => exercise.Sets).Max(set => set.CompletedAt) ?? log.StartedAt;
+        return now - lastActivity > TimeSpan.FromMinutes(rules.Value.WorkoutForgottenThresholdMinutes);
     }
 
     private sealed record PlanSourceExercise(int ExerciseId, int PlanExerciseId);

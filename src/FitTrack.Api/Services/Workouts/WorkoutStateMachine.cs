@@ -32,6 +32,11 @@ public sealed class WorkoutStateMachine(FitTrackDbContext context) : IWorkoutSta
         if (target == WorkoutLogStatus.Completed)
         {
             end = ValidateEnd(log, now, endedAt, lastSetCompletedAt);
+            if (end != now)
+            {
+                log.OriginalEndedAt = now;
+                log.EndAdjustedAt = now;
+            }
         }
 
         log.Status = target;
@@ -44,6 +49,29 @@ public sealed class WorkoutStateMachine(FitTrackDbContext context) : IWorkoutSta
             ChangedById = actorUserId,
             ChangedAt = now,
         });
+    }
+
+    public void AdjustEnd(WorkoutLog log, int actorUserId, DateTime now, DateTime endedAt, DateTime? lastSetCompletedAt)
+    {
+        if (log.UserId != actorUserId)
+        {
+            throw new ForbiddenException(ErrorMessages.Forbidden);
+        }
+
+        if (log.Status != WorkoutLogStatus.Completed)
+        {
+            throw new ConflictException(WorkoutMessages.EndTimeOnlyCompleted);
+        }
+
+        if (endedAt == log.EndedAt)
+        {
+            return;
+        }
+
+        var end = ValidateEnd(log, now, endedAt, lastSetCompletedAt);
+        log.OriginalEndedAt ??= log.EndedAt;
+        log.EndedAt = end;
+        log.EndAdjustedAt = now;
     }
 
     // After the start, not later than the server time plus the clock skew, not before the last completed set.

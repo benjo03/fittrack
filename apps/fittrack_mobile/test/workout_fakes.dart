@@ -301,11 +301,27 @@ class FakeWorkoutService extends WorkoutService {
   }
 
   @override
-  Future<Workout> finish(int id, {bool updateRoutine = false}) async {
+  Future<Workout> finish(
+    int id, {
+    bool updateRoutine = false,
+    String endMode = WorkoutEndModes.now,
+    DateTime? endedAt,
+  }) async {
     _record(updateRoutine ? 'finish routine' : 'finish');
+    finished.add((endMode: endMode, endedAt: endedAt));
     final done = current!;
     current = null;
     return done;
+  }
+
+  final finished = <({String endMode, DateTime? endedAt})>[];
+  final endTimes = <DateTime>[];
+
+  @override
+  Future<Workout> updateEndTime(int id, DateTime endedAt) async {
+    _record('updateEndTime');
+    endTimes.add(endedAt);
+    return current!;
   }
 
   @override

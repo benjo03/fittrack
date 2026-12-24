@@ -4,6 +4,7 @@ import 'package:fittrack_shared/fittrack_shared.dart';
 import 'package:flutter/semantics.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../widgets/forgotten_workout_dialog.dart';
 import '../widgets/rest_timer_bar.dart';
 import '../widgets/routine_update_dialog.dart';
 import '../widgets/workout_exercise_card.dart';
@@ -55,6 +56,21 @@ class _ActiveWorkoutPageState extends State<ActiveWorkoutPage> {
       setState(_updateElapsed);
     });
     _loadRestTimer();
+    if (widget.workout.isForgotten) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _askAboutForgotten());
+    }
+  }
+
+  Future<void> _askAboutForgotten() async {
+    final choice = await showForgottenWorkoutDialog(context, _workout);
+    if (choice == null || !mounted) {
+      return;
+    }
+    if (choice.isDiscard) {
+      await _discard();
+    } else {
+      await _close(endMode: choice.endMode!, endedAt: choice.endedAt);
+    }
   }
 
   Future<void> _loadRestTimer() async {
@@ -322,6 +338,13 @@ class _ActiveWorkoutPageState extends State<ActiveWorkoutPage> {
     if (!confirmed || !mounted) {
       return;
     }
+    await _close(endMode: WorkoutEndModes.now);
+  }
+
+  /// Finishes a confirmed workout, asking about the routine first when it has
+  /// swaps to take over.
+  Future<void> _close({required String endMode, DateTime? endedAt}) async {
+    final sets = _workout.completedSetCount;
     var updateRoutine = false;
     if (_workout.routineUpdateOptions.isNotEmpty) {
       // Dismissing the dialog (outside tap or Back) leaves the workout open.
@@ -336,7 +359,12 @@ class _ActiveWorkoutPageState extends State<ActiveWorkoutPage> {
     }
     final navigator = Navigator.of(context);
     if (await _run(
-      () => widget.service.finish(_workout.id, updateRoutine: updateRoutine),
+      () => widget.service.finish(
+        _workout.id,
+        updateRoutine: updateRoutine,
+        endMode: endMode,
+        endedAt: endedAt,
+      ),
     )) {
       navigator.pop(
         'Trening je završen. Završenih serija: $sets.'

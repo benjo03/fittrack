@@ -8,6 +8,14 @@ abstract final class WorkoutStatuses {
   static const discarded = 'Discarded';
 }
 
+/// Where the end time of a finished workout comes from, equal to the API's
+/// `WorkoutEndMode`.
+abstract final class WorkoutEndModes {
+  static const now = 'Now';
+  static const custom = 'Custom';
+  static const lastSet = 'LastSet';
+}
+
 /// A set target of the plan for one exercise. The range is `targetReps` to
 /// `targetRepsMax` when the maximum is set.
 class PlanTarget {
@@ -185,6 +193,7 @@ class Workout {
     required this.volumeKg,
     required this.exercises,
     this.routineUpdateOptions = const [],
+    this.isForgotten = false,
   });
 
   factory Workout.fromJson(Map<String, dynamic> json) => switch (json) {
@@ -213,6 +222,7 @@ class Workout {
                 .cast<Map<String, dynamic>>()
                 .map(RoutineUpdateOption.fromJson)
                 .toList(),
+        isForgotten: json['isForgotten'] == true,
       ),
     _ => throw const ApiException(ApiException.genericMessage),
   };
@@ -230,6 +240,20 @@ class Workout {
 
   /// The net swaps of a workout from an own plan; empty for any other workout.
   final List<RoutineUpdateOption> routineUpdateOptions;
+
+  /// In progress and idle for longer than the server's limit, as of the read.
+  final bool isForgotten;
+
+  /// The latest completion among all sets, or null when no set is completed.
+  DateTime? get lastSetCompletedAt => exercises
+      .expand((exercise) => exercise.sets)
+      .map((set) => set.completedAt)
+      .nonNulls
+      .fold<DateTime?>(
+        null,
+        (latest, value) =>
+            latest == null || value.isAfter(latest) ? value : latest,
+      );
 
   int get completedSetCount => exercises.fold(
     0,

@@ -39,6 +39,19 @@ public class ApiOptionsTests
     }
 
     [Fact]
+    public void A_missing_forgotten_workout_threshold_fails_validation_and_has_no_default()
+    {
+        var values = TestConfiguration.Valid();
+        values.Remove("WORKOUT_FORGOTTEN_THRESHOLD_MINUTES");
+        using var provider = BuildProvider(values);
+
+        var exception = Assert.Throws<OptionsValidationException>(
+            () => provider.GetRequiredService<IOptions<BusinessRulesOptions>>().Value);
+
+        Assert.Contains(nameof(BusinessRulesOptions.WorkoutForgottenThresholdMinutes), exception.Message);
+    }
+
+    [Fact]
     public void Jwt_key_shorter_than_minimum_fails_validation()
     {
         var values = TestConfiguration.Valid();

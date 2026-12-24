@@ -90,6 +90,7 @@ export 'src/widgets/set_row.dart';
 export 'src/widgets/user_avatar.dart';
 export 'src/workouts/rest_timer_preference.dart';
 export 'src/workouts/workout.dart';
+export 'src/workouts/workout_end_range.dart';
 export 'src/workouts/workout_history.dart';
 export 'src/workouts/workout_service.dart';
 export 'src/workouts/workout_validators.dart';

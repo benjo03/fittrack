@@ -102,6 +102,7 @@ class SubmitButton extends StatelessWidget {
     required this.isSending,
     required this.sendingReason,
     this.error,
+    this.disabledReason,
   });
 
   final String label;
@@ -109,6 +110,9 @@ class SubmitButton extends StatelessWidget {
   final bool isSending;
   final String sendingReason;
   final String? error;
+
+  /// Why there is nothing to send, shown with the disabled button.
+  final String? disabledReason;
 
   @override
   Widget build(BuildContext context) {
@@ -129,7 +133,7 @@ class SubmitButton extends StatelessWidget {
         ],
         DisabledWithReasonButton(
           onPressed: onPressed,
-          disabledReason: isSending ? sendingReason : null,
+          disabledReason: isSending ? sendingReason : disabledReason,
           child: isSending
               ? const SizedBox.square(
                   dimension: 20,

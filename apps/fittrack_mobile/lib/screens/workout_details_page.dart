@@ -2,6 +2,7 @@ import 'package:fittrack_shared/fittrack_shared.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../widgets/load_error_view.dart';
+import 'workout_end_time_page.dart';
 import 'workout_set_edit_page.dart';
 
 /// A finished workout: its exercises and sets. A set can be corrected or
@@ -80,6 +81,18 @@ class _WorkoutDetailsPageState extends State<WorkoutDetailsPage> {
     }
   }
 
+  Future<void> _editEndTime(Workout workout) async {
+    final updated = await Navigator.of(context).push<Workout>(
+      MaterialPageRoute(
+        builder: (_) =>
+            WorkoutEndTimePage(service: widget.service, workout: workout),
+      ),
+    );
+    if (updated != null && mounted) {
+      setState(() => _workout = updated);
+    }
+  }
+
   Future<void> _remove(
     WorkoutExercise exercise,
     WorkoutSet set,
@@ -138,7 +151,6 @@ class _WorkoutDetailsPageState extends State<WorkoutDetailsPage> {
     }
 
     final ended = workout.endedAt ?? workout.startedAt;
-    final duration = ended.difference(workout.startedAt);
     return ListView(
       padding: const EdgeInsets.all(12),
       children: [
@@ -153,10 +165,23 @@ class _WorkoutDetailsPageState extends State<WorkoutDetailsPage> {
               ),
               const SizedBox(height: 4),
               Text(
-                'Trajanje: ${WorkoutFormat.duration(duration.isNegative ? Duration.zero : duration)} · '
+                '${WorkoutFormat.durationLabel(workout.startedAt, ended)} · '
                 'Završenih serija: ${workout.completedSetCount} · '
                 'Volumen: ${WorkoutFormat.volume(workout.volumeKg)}',
                 style: theme.textTheme.bodyMedium,
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Kraj: ${formatDateTime(ended)}',
+                style: theme.textTheme.bodyMedium,
+              ),
+              Tooltip(
+                message: _isRemoving ? 'Serija se briše.' : '',
+                child: TextButton.icon(
+                  onPressed: _isRemoving ? null : () => _editEndTime(workout),
+                  icon: const Icon(Icons.schedule),
+                  label: const Text('Izmijeni vrijeme završetka'),
+                ),
               ),
             ],
           ),

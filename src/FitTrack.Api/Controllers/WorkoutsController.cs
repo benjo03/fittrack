@@ -76,6 +76,10 @@ public sealed class WorkoutsController(IWorkoutService service) : ControllerBase
     public async Task<ActionResult<WorkoutResponse>> Finish(int id, FinishWorkoutRequest request, CancellationToken cancellationToken) =>
         await service.FinishAsync(id, request, cancellationToken);
 
+    [HttpPut("{id:int}/end-time")]
+    public async Task<ActionResult<WorkoutResponse>> UpdateEndTime(int id, UpdateWorkoutEndRequest request, CancellationToken cancellationToken) =>
+        await service.UpdateEndTimeAsync(id, request, cancellationToken);
+
     [HttpPost("{id:int}/discard")]
     public async Task<ActionResult<WorkoutResponse>> Discard(int id, CancellationToken cancellationToken) =>
         await service.DiscardAsync(id, cancellationToken);

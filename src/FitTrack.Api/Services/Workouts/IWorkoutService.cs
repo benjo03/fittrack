@@ -36,5 +36,7 @@ public interface IWorkoutService
 
     Task<WorkoutResponse> FinishAsync(int workoutId, FinishWorkoutRequest request, CancellationToken cancellationToken);
 
+    Task<WorkoutResponse> UpdateEndTimeAsync(int workoutId, UpdateWorkoutEndRequest request, CancellationToken cancellationToken);
+
     Task<WorkoutResponse> DiscardAsync(int workoutId, CancellationToken cancellationToken);
 }

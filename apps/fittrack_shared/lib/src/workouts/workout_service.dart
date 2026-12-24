@@ -114,12 +114,27 @@ class WorkoutService {
     }),
   );
 
-  /// The server uses its own current time as the end. With [updateRoutine] the
-  /// swapped exercises are also written into the client's own plan.
-  Future<Workout> finish(int id, {bool updateRoutine = false}) async =>
+  /// [endMode] is one of [WorkoutEndModes]; [endedAt] goes with `Custom` only.
+  /// With [updateRoutine] the swapped exercises are also written into the
+  /// client's own plan.
+  Future<Workout> finish(
+    int id, {
+    bool updateRoutine = false,
+    String endMode = WorkoutEndModes.now,
+    DateTime? endedAt,
+  }) async => Workout.fromJson(
+    await _client.postObject('$path/$id/finish', {
+      'endMode': endMode,
+      'endedAt': ?endedAt?.toUtc().toIso8601String(),
+      'updateRoutine': updateRoutine,
+    }),
+  );
+
+  /// Corrects the end time of a finished workout.
+  Future<Workout> updateEndTime(int id, DateTime endedAt) async =>
       Workout.fromJson(
-        await _client.postObject('$path/$id/finish', {
-          'updateRoutine': updateRoutine,
+        await _client.putObject('$path/$id/end-time', {
+          'endedAt': endedAt.toUtc().toIso8601String(),
         }),
       );
 

@@ -571,7 +571,7 @@ public sealed partial class WorkoutTests
 
         async Task<string> ErrorForAsync(DateTime endedAt)
         {
-            using var response = await SendAsync(session, HttpMethod.Post, path, body: new { endedAt });
+            using var response = await SendAsync(session, HttpMethod.Post, path, body: new { endMode = "Custom", endedAt });
             Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
             return (await response.ReadJsonAsync()).GetProperty("errors").GetProperty("endedAt")[0].GetString()!;
         }
@@ -586,7 +586,7 @@ public sealed partial class WorkoutTests
         });
 
         // An end time a minute ahead is inside the clock skew.
-        using var accepted = await SendAsync(session, HttpMethod.Post, path, body: new { endedAt = DateTime.UtcNow.AddMinutes(1) });
+        using var accepted = await SendAsync(session, HttpMethod.Post, path, body: new { endMode = "Custom", endedAt = DateTime.UtcNow.AddMinutes(1) });
         Assert.Equal(HttpStatusCode.OK, accepted.StatusCode);
     }
 

@@ -31,6 +31,11 @@ public static class WorkoutMessages
     public const string EndedAtInFuture = "Vrijeme završetka ne može biti u budućnosti.";
     public const string EndedAtBeforeLastSet = "Vrijeme završetka ne može biti prije posljednje završene serije.";
 
+    public const string EndedAtRequired = "Odaberite vrijeme završetka.";
+    public const string EndedAtOnlyCustom = "Vrijeme završetka šalje se samo uz odabrano vrijeme.";
+    public const string EndModeInvalid = "Način završetka nije ispravan.";
+    public const string EndTimeOnlyCompleted = "Vrijeme završetka možete mijenjati samo za završen trening.";
+
     public const string ExercisesLimitFormat = "Trening može imati najviše {0} vježbi.";
     public const string SetsLimitFormat = "Vježba može imati najviše {0} serija.";
 

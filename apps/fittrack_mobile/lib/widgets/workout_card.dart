@@ -40,6 +40,7 @@ class WorkoutCard extends StatefulWidget {
 class _WorkoutCardState extends State<WorkoutCard> {
   Workout? _active;
   bool _isLoading = true;
+  bool _isResuming = false;
   String? _error;
 
   @override
@@ -95,6 +96,33 @@ class _WorkoutCardState extends State<WorkoutCard> {
       ),
     );
     widget.onReturned?.call();
+  }
+
+  /// Reads the workout again before it is opened: it may have become forgotten,
+  /// or been finished elsewhere, since the card was loaded.
+  Future<void> _resume() async {
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _isResuming = true);
+    Workout? active;
+    try {
+      active = await widget.service.active();
+    } on ApiException catch (error) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(error.message)));
+      return;
+    } finally {
+      if (mounted) {
+        setState(() => _isResuming = false);
+      }
+    }
+    if (!mounted) {
+      return;
+    }
+    setState(() => _active = active);
+    if (active != null) {
+      await _open(active);
+    }
   }
 
   /// Shows the workout page; what it answers with (finished or discarded) is
@@ -172,10 +200,13 @@ class _WorkoutCardState extends State<WorkoutCard> {
         '${active.name} je u toku. Započet: ${formatDateTime(active.startedAt.toLocal())}',
       ),
       const SizedBox(height: 12),
-      FilledButton.icon(
-        onPressed: () => _open(active),
-        icon: const Icon(Icons.fitness_center),
-        label: const Text('Nastavi trening'),
+      Tooltip(
+        message: _isResuming ? 'Trening se učitava.' : '',
+        child: FilledButton.icon(
+          onPressed: _isResuming ? null : _resume,
+          icon: const Icon(Icons.fitness_center),
+          label: const Text('Nastavi trening'),
+        ),
       ),
     ];
   }

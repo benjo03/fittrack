@@ -8,7 +8,7 @@ namespace FitTrack.Api.Services.Workouts;
 public static class WorkoutMappings
 {
     public static WorkoutResponse ToResponse(WorkoutLog log, IReadOnlyDictionary<int, IReadOnlyList<PlanTargetResponse>> targets,
-        IReadOnlyList<RoutineUpdateOptionResponse> routineOptions) => new(
+        IReadOnlyList<RoutineUpdateOptionResponse> routineOptions, bool isForgotten) => new(
         log.Id,
         log.Name,
         log.Status,
@@ -29,7 +29,8 @@ public static class WorkoutMappings
                 exercise.Sets.OrderBy(set => set.Order).Select(ToResponse).ToList(),
                 targets.GetValueOrDefault(exercise.ExerciseId) ?? []))
             .ToList(),
-        routineOptions);
+        routineOptions,
+        isForgotten);
 
     private static WorkoutSetResponse ToResponse(WorkoutSet set) => new(
         set.Id,

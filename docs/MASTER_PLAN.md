@@ -450,6 +450,7 @@ Includes the base of should-have 1 (StartedAt/EndedAt, statuses, one active work
 - Goal: fix workouts left running.
 - Backend: finish accepts end mode (now, custom time, last set time); when the active workout is older than `WORKOUT_FORGOTTEN_THRESHOLD_MINUTES` without activity the API flags it; OriginalEndedAt and EndAdjustedAt stored when EndedAt is adjusted, also from history.
 - Mobile: prompt on opening a forgotten workout with the 3 options, default last set time; date-time picker for custom time; edit end time in history.
+- Changed at approval: the custom end is chosen as a duration (slider in minutes) instead of a date-time picker; the API still takes `endedAt`.
 - Checklist: D (no magic numbers, UtcNow), F
 - Verify: unit tests for the three modes and validation; manual with a seeded old InProgress workout.
 

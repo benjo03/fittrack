@@ -188,7 +188,119 @@ void main() {
       'exerciseId': 8,
     });
     expect(jsonDecode(bodies['POST /workouts/5/finish']!), {
+      'endMode': 'Now',
       'updateRoutine': true,
+    });
+  });
+
+  test(
+    'finish sends the time with the Custom mode, edit sends it in UTC',
+    () async {
+      final service = serviceAnswering((_) => json(workoutJson));
+      final end = DateTime.utc(2026, 12, 21, 11, 30);
+
+      await service.finish(5, endMode: WorkoutEndModes.custom, endedAt: end);
+      await service.updateEndTime(5, end.toLocal());
+
+      expect(jsonDecode(bodies['POST /workouts/5/finish']!), {
+        'endMode': 'Custom',
+        'endedAt': '2026-12-21T11:30:00.000Z',
+        'updateRoutine': false,
+      });
+      expect(requests.last.method, 'PUT');
+      expect(jsonDecode(bodies['PUT /workouts/5/end-time']!), {
+        'endedAt': '2026-12-21T11:30:00.000Z',
+      });
+    },
+  );
+
+  test('the forgotten flag and the last completed set are read', () {
+    final workout = Workout.fromJson({
+      'id': 1,
+      'name': 'Noge',
+      'status': 'InProgress',
+      'startedAt': '2026-12-21T10:00:00Z',
+      'isForgotten': true,
+      'exercises': [
+        {
+          'id': 1,
+          'exerciseId': 2,
+          'exerciseName': 'Čučanj',
+          'muscleGroupName': 'Noge',
+          'order': 0,
+          'targets': <Object>[],
+          'sets': [
+            for (final (index, time) in [
+              '2026-12-21T10:20:00Z',
+              '2026-12-21T10:05:00Z',
+              null,
+            ].indexed)
+              {
+                'id': index,
+                'order': index,
+                'setType': 'Normal',
+                'weightKg': 60,
+                'completedAt': time,
+              },
+          ],
+        },
+      ],
+    });
+
+    expect(workout.isForgotten, isTrue);
+    expect(workout.lastSetCompletedAt, DateTime.utc(2026, 12, 21, 10, 20));
+  });
+
+  group('end range', () {
+    final start = DateTime(2026, 12, 21, 10, 0, 30);
+    WorkoutEndRange range(DateTime? lastSet, DateTime now) => WorkoutEndRange(
+      startedAt: start,
+      lastSetCompletedAt: lastSet,
+      now: now,
+    );
+
+    test('starts at the last set, rounded up to a whole minute', () {
+      final value = range(
+        DateTime(2026, 12, 21, 10, 20, 37),
+        DateTime(2026, 12, 21, 12, 0, 45),
+      );
+
+      expect((value.min, value.max), (21, 120));
+      expect(value.endAfter(21), DateTime(2026, 12, 21, 10, 21, 30));
+      expect((value.clamp(5), value.clamp(500)), (21, 120));
+    });
+
+    test('ends six hours past the last set when now is further', () {
+      final value = range(
+        DateTime(2026, 12, 21, 10, 30, 30),
+        DateTime(2026, 12, 24, 9),
+      );
+
+      expect((value.min, value.max), (30, 390));
+    });
+
+    test('is fixed when now has not reached the minimum', () {
+      final value = range(
+        DateTime(2026, 12, 21, 10, 20, 37),
+        DateTime(2026, 12, 21, 10, 20, 50),
+      );
+
+      expect((value.min, value.max, value.isFixed), (21, 21, true));
+    });
+
+    test('without a completed set the minimum is one minute', () {
+      expect(range(null, DateTime(2026, 12, 21, 11)).min, 1);
+    });
+
+    test('the label gives the date only for another day', () {
+      expect(
+        WorkoutFormat.endLabel(start, DateTime(2026, 12, 21, 11, 20, 30)),
+        'Trajanje: 1 h 20 min · Kraj: 11:20',
+      );
+      expect(
+        WorkoutFormat.endLabel(start, DateTime(2026, 12, 22, 0, 0, 30)),
+        'Trajanje: 14 h 00 min · Kraj: 22.12.2026. 00:00',
+      );
     });
   });
 

@@ -109,6 +109,18 @@ abstract final class WorkoutFormat {
     return '${minutes ~/ 60} h ${(minutes % 60).toString().padLeft(2, '0')} min';
   }
 
+  /// `Trajanje: 45 min` from [start] to [end], never below zero.
+  static String durationLabel(DateTime start, DateTime end) {
+    final value = end.difference(start);
+    return 'Trajanje: ${duration(value.isNegative ? Duration.zero : value)}';
+  }
+
+  /// The duration and the end: `Trajanje: 1 h 20 min · Kraj: 18:05`, with the
+  /// date of the end when it falls on another day than the start.
+  static String endLabel(DateTime start, DateTime end) =>
+      '${durationLabel(start, end)} · Kraj: '
+      '${isSameLocalDay(start, end) ? formatTime(end) : formatDateTime(end)}';
+
   /// A weight as typed: `60`, `62,5`.
   static String weight(double kilograms) {
     final text = kilograms == kilograms.roundToDouble()

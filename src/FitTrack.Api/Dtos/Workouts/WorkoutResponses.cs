@@ -12,7 +12,8 @@ public sealed record WorkoutResponse(
     int? PlanWorkoutId,
     decimal VolumeKg,
     IReadOnlyList<WorkoutExerciseResponse> Exercises,
-    IReadOnlyList<RoutineUpdateOptionResponse> RoutineUpdateOptions);
+    IReadOnlyList<RoutineUpdateOptionResponse> RoutineUpdateOptions,
+    bool IsForgotten);
 
 // One net swap that the routine of an own plan can take over: the exercise the plan has now and the one in the workout.
 public sealed record RoutineUpdateOptionResponse(string PlanExerciseName, string WorkoutExerciseName);
