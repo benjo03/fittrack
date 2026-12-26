@@ -496,7 +496,7 @@ In a workout in progress a completed set can be unticked and ticked again. Untic
 - Already built: the set type selector ("Zagrijavanje" switch), the "W" row, and the exclusion of warm-up sets from volume (5.3) and records (6.3).
 - Moved to 9.3: warm-up sets ignored by previous performance, and seeded warm-up sets.
 
-**9.6 Chart review and polish** (0.5 to 1 day, to be scoped, added 2026-12-23)
+**9.6 Chart review and polish** (dropped by decision 2026-12-26; the text below is kept for history)
 - Goal: review the progress charts from 6.3 (weight line, weekly volume bars) and the dashboard charts from 8.1, and improve them.
 - Scope: **scope to be decided after 9.4 with the user.** Nothing below is agreed until then.
 - Candidate ideas:
@@ -505,6 +505,45 @@ In a workout in progress a completed set can be unticked and ticked again. Untic
   - hover details and empty states on the dashboard charts.
 - Checklist: to be set with the scope.
 - Dependencies: 6.3, 8.1; scoped after 9.4.
+
+### Review fixes (before Phase 10)
+
+Added 2026-12-26 after the full-project review. Done in order, after Phase 9 and before 10.1, with the usual flow per step. Not included in the estimates in section 5.
+
+| Step | Goal | Status |
+|---|---|---|
+| R.1 | Quick wins from the full-project review | todo |
+| R.2 | Payment honesty and refunds | todo |
+| R.3 | Plan integrity | todo |
+| R.4 | Gaps against the promises | todo |
+
+**R.1 Quick wins from the full-project review**
+- Lists without a limit: `/muscle-groups/all`, `/equipment-types/all`, `/split-types/all` (the sylabus calls unbounded lists a reason for rejection). Add a maximum page size or a hard cap and keep the apps working.
+- Admin changes their own password without the old password: require the old password for one's own password; only editing other users is exempt.
+- Notification when a plan is completed (the sylabus requires notifications for status changes).
+- Desktop lists hide load errors: show the error and a retry instead of an empty list.
+- Mobile: pressing Back during "Odbaci" removes the home screen (black screen); the goal date picker fails to open for a near date.
+- Minor findings from the review report may be added here at approval.
+
+**R.2 Payment honesty and refunds**
+- Failed or pending refunds are recorded as such; the client is told the money was returned only when the refund really succeeded.
+- A charged client must not keep seeing "Nije plaćeno" and "Kupi plan" after a dropped connection: reconcile with the real Stripe payment status when the purchase is opened, and poll after payment instead of relying on one response.
+- A refund is allowed only before the plan's first day; from the first day on the client cannot cancel with a refund (enforced on the server, not only in the app). This narrows the full-refund rule of 2026-12-20.
+- Cancelling a seeded demo purchase (fake `seed_` payment id) says honestly "demo data, no real payment, nothing to refund" and never claims a refund. It still cancels the purchase.
+
+**R.3 Plan integrity**
+- Once a purchase of a plan exists, its duration and price are locked (server-side). Workouts, exercises, sets and reps stay editable by the trainer. For different terms the trainer makes a new plan.
+- An abandoned unpaid purchase must not block deleting the plan, and the trainer must be able to see it, or it must expire or be ignored.
+- The client can read the plan they paid for (read-only list of workouts, exercises, sets and reps), and the wrong text saying that details appear after the trainer confirms is fixed.
+
+**R.4 Gaps against the promises**
+- User photos shown next to names where the sylabus requires it.
+- The admin screen for trainers' plans promised in `docs/FitTrack-projekat-sazetak.md`: the implementation plan proposes the smallest sensible read-only version.
+
+**Decisions (2026-12-26)**
+- Payments use Stripe only; PayPal (P.1) is dropped.
+- Roles and statuses stay fixed values in code, with no admin forms for them. To be mentioned to the professor.
+- 9.6 chart polish and the muscle-heatmap idea are dropped.
 
 ### Phase 10: Sylabus review and release (5 to 7 days)
 
@@ -594,7 +633,7 @@ Parallel lanes in practice:
 > Time saved before Phase 9 moves the line down step by step: 9.1 first (0.5 day), then 9.2 (1 day), 9.3 (1 day), 9.4 (0.5 day) and 9.6 (0.5 to 1 day). The database already contains all should-have columns, so cutting a step only leaves unused defaults: when a step is cut, remove its unused columns in Phase 10 so no table field lacks a function.
 > Never cut anything in Phases 1 to 8 or Phase 10.
 
-Optional PayPal step (P.1, 1 day: `PayPalPaymentService` with Orders API sandbox, deep-link return, refund) is placed after 9.4 if the professor says Stripe is enough. If he requires PayPal, P.1 moves directly after 3.5 and pushes the cut line up by one day (cut 9.1 too).
+Dropped on 2026-12-26 (Stripe only). Originally: optional PayPal step (P.1, 1 day: `PayPalPaymentService` with Orders API sandbox, deep-link return, refund) is placed after 9.4 if the professor says Stripe is enough. If he requires PayPal, P.1 moves directly after 3.5 and pushes the cut line up by one day (cut 9.1 too).
 
 ### Candidate additions (not planned, not in the totals)
 
@@ -608,11 +647,11 @@ These are ideas only. They are not steps, they add no days to the table in secti
 
 ## 6. Open questions and risks to settle before step 1.1
 
-1. **PayPal**: ask the professor whether Stripe alone satisfies his note. Default: Stripe only, PayPal optional after 9.4.
+1. **PayPal**: ask the professor whether Stripe alone satisfies his note. Decided 2026-12-26: Stripe only, PayPal (P.1) dropped.
 2. **ML.NET**: resolved 2026-12-19, the professor confirmed the recommender must use ML.NET. Phase 2 is an ML.NET regression (+1 day in 6.2), and step 1.9 checks the runtime first. Risk: Microsoft.ML native libraries may not run on Alpine, so the Api image may move to Debian slim (decided in 1.9).
 3. **Submission date**: the exact deadline of the exam term decides whether day 28 is real; confirm it.
 4. **ClientPlan flow (proposed default)**: purchase creates Pending + payment; trainer accepts (Confirmed) or rejects with reason (Cancelled + full refund); client or admin may cancel Pending or Confirmed with reason and a full refund of the charged amount; Completed only after EndDate. Confirm or change the refund rule for Confirmed plans.
-5. **Roles and statuses**: Roles is a seeded read-only table and statuses are C# enums (needed by the state machines). The sylabus asks for CRUD of "statuses" as reference data; confirm this reading with the professor if unsure.
+5. **Roles and statuses**: Roles is a seeded read-only table and statuses are C# enums (needed by the state machines). The sylabus asks for CRUD of "statuses" as reference data; confirm this reading with the professor if unsure. Decided 2026-12-26: they stay fixed values in code with no admin forms; mention it to the professor.
 6. **Stripe on the reviewer's machine**: webhooks need Stripe CLI, which the reviewer will not run. Server-side verification (`POST /payments/{id}/verify`) is the primary confirmation path; the webhook is an extra path. Both idempotent.
 7. **Currency**: `.env.example` uses `bam`; check it in the Stripe test dashboard on day 1, otherwise use `eur`.
 8. **Trainer verification input**: the summary does not mention a certificate upload. Default: trainer bio only, admin decides. Confirm.
